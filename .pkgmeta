@@ -4,15 +4,14 @@ manual-changelog:
   filename: CHANGELOG.md
   markup-type: markdown
 
+# First path segment is the package name. The packager lifts src to the addon root.
+move-folders:
+  tabu-auc-ext/src: tabu-auc-ext
+
 ignore:
   - docs
   - test
   - .superpowers
-  - gallery1.png
-  - gallery2.png
-  - gallery1_raw.png
-  - gallery2_raw.png
-  - gallery-green.png
-  - gallery-red.png
+  - gallery
   - CHANGELOG.md
   - info.txt

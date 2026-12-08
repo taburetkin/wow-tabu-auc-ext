@@ -22,7 +22,7 @@ test("unit price shows only for an enabled stack with a vendor price", () => {
 });
 
 test("unit price line matches the sell price line and defaults off", () => {
-	const root = path.join(__dirname, "..");
+	const root = path.join(__dirname, "..", "src");
 	const lua = fs.readFileSync(path.join(root, "UnitPrice.lua"), "utf8");
 	const toc = fs.readFileSync(path.join(root, "tabu-auc-ext.toc"), "utf8");
 	const base = fs.readFileSync(path.join(root, "Locales", "Base.lua"), "utf8");
@@ -39,6 +39,16 @@ test("unit price line matches the sell price line and defaults off", () => {
 	assert.match(lua, /MoneyFormatterUtil\.FormatMoney\(vendorPrice, GameTooltipMoneyFormat\)/);
 	assert.match(lua, /Settings\.RegisterAddOnSetting\(/);
 	assert.match(lua, /Settings\.CreateCheckbox\(category, setting, ns\.L\.UNIT_PRICE_OPTION_TIP\)/);
+	assert.match(lua, /ns\.BagSell\.AddOptions\(category\)/);
+	assert.match(lua, /hooksecurefunc\(SettingsCheckboxControlMixin, "Init", PlaceOptionCheckbox\)/);
+	assert.match(lua, /hooksecurefunc\(SettingsSliderControlMixin, "Init", PlaceOptionSlider\)/);
+	assert.match(lua, /slider\.formatters\[label\.Right\] = CopperText/);
+	assert.match(lua, /GetCoinTextureString\(copper, COPPER_ICON_SIZE\)/);
+	assert.match(lua, /UI-CopperIcon/);
+	assert.match(lua, /SetPoint\("RIGHT", control, "RIGHT", -56, 3\)/);
+	assert.match(lua, /SetPoint\("RIGHT", control, "RIGHT", 0, 0\)/);
+	assert.match(lua, /SetPoint\("LEFT", control, "CENTER", -80, 0\)/);
+	assert.equal(lua.includes("HookScript"), false);
 	assert.match(lua, /false\s*\)/);
 	assert.match(base, /UNIT_PRICE = "Unit Price"/);
 	assert.match(ru, /UNIT_PRICE = "Цена за штуку"/);

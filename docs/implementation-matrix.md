@@ -1,6 +1,6 @@
 # tabu-auc-ext implementation matrix
 
-- Updated: 2026-11-21
+- Updated: 2026-11-30
 - Requirements: `docs/requirements.md`
 
 | Slice | REQ | Files | Status | Validation |
@@ -12,6 +12,13 @@
 | Две строки под штатным итогом | REQ-003, REQ-008, REQ-011 | `Core.lua` | implemented | `node --test test/Core.test.js`. В клиенте после правки не запускалось. |
 | Нейтральный гоблин без тега фракции | REQ-004, REQ-005 | `Core.lua` | implemented | `node --test test/Core.test.js`. В клиенте после правки не переоткрывалось. |
 | Цена за штуку в подсказке | REQ-012 | `UnitPrice.lua`, `Locales`, `tabu-auc-ext.toc` | implemented | `node --test test/UnitPrice.test.js`. В клиенте не открывалось. |
+| Непродаваемые и серые по качеству предметы в сумке, две галочки | REQ-013 | `BagSell.lua`, `UnitPrice.lua`, `Locales` | implemented | `node --test test/BagSell.test.js test/UnitPrice.test.js`. После объявления лота затемнение держится по видимости окна аукциона и повторно наносится на следующем кадре. В клиенте после этой правки не смотрелось. |
+| Последняя цена продажи в подсказке | REQ-014 | `LastPrice.lua`, `SellPrice.lua`, `UnitPrice.lua`, `Locales`, `info.txt` | implemented | `node --test test/LastPrice.test.js test/Locales/Base.test.js`. В клиенте не смотрелось. |
+| Треш, если на руки меньше торговца | REQ-015 | `LastPrice.lua`, `SellPrice.lua`, `BagSell.lua`, `Core.lua`, `info.txt` | implemented | `node --test test/LastPrice.test.js test/BagSell.test.js`. В клиенте не смотрелось. |
+| Монетка треша у вендора с кнопкой продажи мусора | REQ-016 | `BagSell.lua`, `Core.lua`, `info.txt` | implemented | `node --test test/BagSell.test.js test/Core.test.js`. В клиенте монетка не появилась: процент треша был привязан к последнему дому. |
+| Треш и память цены только с 5% | REQ-014, REQ-015, REQ-016 | `LastPrice.lua`, `SellPrice.lua`, `BagSell.lua`, `Core.lua`, `info.txt` | implemented | `node --test test/LastPrice.test.js test/BagSell.test.js test/Core.test.js`. В клиенте не смотрелось. |
+| Иконка треша на аукционе без затемнения | REQ-015 | `BagSell.lua`, `info.txt` | implemented | Своя текстура `bags-junkcoin`. Иконка ячейки Blizzard на аукционе сразу прячется, поэтому монетка на ней не держалась. `node --test test/BagSell.test.js`. В клиенте не смотрелось. |
+| Продажа нашего треша и клик-переключатель | REQ-017 | `BagSell.lua`, `LastPrice.lua`, `Locales`, `info.txt` | implemented | Клик сумки не хукается. Пока закрыты и вендор, и аукцион, аддон сумки не трогает, покупка ячейки банка не блокируется. `node --test test/BagSell.test.js`. В клиенте не смотрелось. |
 
 ## Checkpoint
 

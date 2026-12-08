@@ -115,9 +115,122 @@ end
 
 if TooltipDataProcessor ~= nil and TooltipDataProcessor.AddTooltipPostCall ~= nil and Enum ~= nil and Enum.TooltipDataType ~= nil then
 	TooltipDataProcessor.AddTooltipPostCall(Enum.TooltipDataType.Item, ns.UnitPrice.OnTooltip)
+	if ns.LastPrice ~= nil and ns.LastPrice.HookTooltip ~= nil then
+		ns.LastPrice.HookTooltip()
+	end
 end
 
 local categoryRegistered = false
+local checkboxAlignInstalled = false
+
+local function OptionVariable(control)
+	if control.GetSetting == nil then
+		return nil
+	end
+	local setting = control:GetSetting()
+	if setting == nil or setting.GetVariable == nil then
+		return nil
+	end
+	return setting:GetVariable()
+end
+
+local function IsOurOption(variable)
+	local prefix = addonName .. "_"
+	return type(variable) == "string" and variable:sub(1, #prefix) == prefix
+end
+
+local function TextIndent(control)
+	if control.GetIndent == nil then
+		return 37
+	end
+	local indent = control:GetIndent()
+	if type(indent) ~= "number" then
+		return 37
+	end
+	return indent + 37
+end
+
+-- Blizzard anchors the box at the row center, so the label is clipped. Ours sit on the right.
+local function PlaceOptionCheckbox(control)
+	local ours = IsOurOption(OptionVariable(control))
+	if not ours and control.tabuAucExtAlign ~= true then
+		return
+	end
+	if control.Checkbox == nil or control.Text == nil then
+		return
+	end
+	control.Checkbox:ClearAllPoints()
+	control.Text:ClearAllPoints()
+	control.Text:SetPoint("LEFT", TextIndent(control), 0)
+	if ours then
+		control.Checkbox:SetPoint("RIGHT", control, "RIGHT", 0, 0)
+		control.Text:SetPoint("RIGHT", control.Checkbox, "LEFT", -8, 0)
+		control.tabuAucExtAlign = true
+	else
+		control.Checkbox:SetPoint("LEFT", control, "CENTER", -80, 0)
+		control.Text:SetPoint("RIGHT", control, "CENTER", -85, 0)
+		control.tabuAucExtAlign = nil
+	end
+	if control.Tooltip == nil then
+		return
+	end
+	control.Tooltip:ClearAllPoints()
+	control.Tooltip:SetPoint("TOPLEFT")
+	if ours then
+		control.Tooltip:SetPoint("BOTTOMRIGHT", control.Checkbox, "BOTTOMLEFT", 0, 0)
+	else
+		control.Tooltip:SetPoint("BOTTOMRIGHT", control, "BOTTOM", -80, 0)
+	end
+end
+
+local COPPER_ICON_SIZE = 12
+local COPPER_ICON = "|TInterface\\MoneyFrame\\UI-CopperIcon:%d:%d:2:0|t"
+
+local function CopperText(value)
+	if type(value) ~= "number" then
+		return ""
+	end
+	local copper = math.floor(value)
+	if GetCoinTextureString ~= nil then
+		return GetCoinTextureString(copper, COPPER_ICON_SIZE)
+	end
+	return tostring(copper) .. string.format(COPPER_ICON, COPPER_ICON_SIZE, COPPER_ICON_SIZE)
+end
+
+-- The slider value label starts hidden, and the default bar runs past the row edge.
+local function PlaceOptionSlider(control)
+	local ours = IsOurOption(OptionVariable(control))
+	if not ours or control.SliderWithSteppers == nil then
+		return
+	end
+	local slider = control.SliderWithSteppers
+	local label = MinimalSliderWithSteppersMixin and MinimalSliderWithSteppersMixin.Label
+	if label == nil or slider.FormatValue == nil then
+		return
+	end
+	slider:ClearAllPoints()
+	slider:SetPoint("LEFT", control, "CENTER", -80, 3)
+	slider:SetPoint("RIGHT", control, "RIGHT", -56, 3)
+	if slider.formatters == nil then
+		slider.formatters = {}
+	end
+	slider.formatters[label.Right] = CopperText
+	local setting = control:GetSetting()
+	if setting ~= nil and setting.GetValue ~= nil then
+		slider:FormatValue(setting:GetValue())
+	end
+end
+
+local function InstallOptionCheckboxAlign()
+	if checkboxAlignInstalled or SettingsCheckboxControlMixin == nil or SettingsCheckboxControlMixin.Init == nil then
+		return
+	end
+	checkboxAlignInstalled = true
+	hooksecurefunc(SettingsCheckboxControlMixin, "Init", PlaceOptionCheckbox)
+	if SettingsSliderControlMixin ~= nil and SettingsSliderControlMixin.Init ~= nil then
+		hooksecurefunc(SettingsSliderControlMixin, "Init", PlaceOptionSlider)
+	end
+end
 
 local function RegisterOption()
 	if categoryRegistered then
@@ -134,6 +247,7 @@ local function RegisterOption()
 		return
 	end
 	categoryRegistered = true
+	InstallOptionCheckboxAlign()
 	local category = Settings.RegisterVerticalLayoutCategory(addonName)
 	local setting = Settings.RegisterAddOnSetting(
 		category,
@@ -145,6 +259,12 @@ local function RegisterOption()
 		false
 	)
 	Settings.CreateCheckbox(category, setting, ns.L.UNIT_PRICE_OPTION_TIP)
+	if ns.BagSell ~= nil and ns.BagSell.AddOptions ~= nil then
+		ns.BagSell.AddOptions(category)
+	end
+	if ns.LastPrice ~= nil and ns.LastPrice.AddOptions ~= nil then
+		ns.LastPrice.AddOptions(category)
+	end
 	Settings.RegisterAddOnCategory(category)
 end
 

@@ -1,5 +1,15 @@
 # tabu-auc-ext
 
+## 1.4.0
+
+- A bag item is trash when the gold you keep after a 5% cut is not above the vendor price. An equal price counts. A setting asks for extra profit above the vendor, from 0 to 100 copper, and starts at 1. Exactly the amount you set is still worth listing.
+- That 5% is used at a goblin auction house and at a vendor as well. A goblin price, the red suggested price, a different affix, and a different item level are not saved.
+- While the auction house is open, that trash stays bright and gets a junk coin. Items that cannot be listed are dimmed. Gray items can be dimmed too. Both options start on.
+- At a vendor, the same coin is drawn on that trash. Gray items keep the coin the game already draws. Sell Junk sells only gray items until you turn on an option that also sells our trash. The option starts off. With it on, the button can be used even when there is no gray junk. Buyback still keeps the last 12 sales.
+- Alt and right-click overrides the price for that exact item. The same click again clears the override, and the price decides. The click can be changed in the options.
+- While an override is on, the tooltip adds a red line: Manually marked as trash, or Manually marked as NO trash. While the auction house or a vendor is open, the tooltip also names the click that clears or sets trash.
+- A unit price from the auction search is remembered and shown in the item tooltip as Auc price: the gold you would keep after 5%, or 15% while Shift is held, then the hours or days since that search in parentheses. Both options start on. The red suggested price is not saved. Remembered prices do not fill the sell box.
+
 ## 1.3.2
 
 - Clicking an item no longer makes Blizzard report that tabu-auc-ext blocked the action. Taking the item back out of the sell slot picks it up again.

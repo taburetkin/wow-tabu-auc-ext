@@ -33,6 +33,15 @@ local function CommissionRate(factionGroup)
 	return nil
 end
 
+function ns.HouseCutPercent()
+	return CommissionRate(openFaction)
+end
+
+-- Trash, bag dim, and the vendor coin use the faction cut. A goblin house stays at 15% on the sell panel only.
+function ns.TrashCutPercent()
+	return FACTION_PERCENT
+end
+
 local function ListingQuantity(quantity, quantityShown)
 	if not quantityShown then
 		return 1
@@ -129,8 +138,15 @@ local function ApplyMoneyColor(moneyDisplay, color)
 		local denomination = displays[index]
 		if denomination ~= nil then
 			denomination:SetFontObject(PriceFont)
-			if color ~= nil and denomination.Text ~= nil then
-				denomination.Text:SetTextColor(color:GetRGB())
+			if denomination.Text ~= nil then
+				if color ~= nil then
+					denomination.Text:SetTextColor(color:GetRGB())
+				else
+					local font = denomination.Text:GetFontObject()
+					if font ~= nil and font.GetTextColor ~= nil then
+						denomination.Text:SetTextColor(font:GetTextColor())
+					end
+				end
 			end
 		end
 	end
@@ -405,8 +421,14 @@ local function ShowReceive(receiveRow, receive, deltaAmount, deltaColor)
 	local wasHidden = not receiveRow:IsShown()
 	receiveRow:SetAmount(receive)
 	receiveRow:Show()
-	ApplyMoneyColor(receiveRow.MoneyDisplayFrame, nil)
 	local color = MoneyColor(deltaColor)
+	-- The coins themselves go red when the vendor pays the same or more.
+	-- An equal sale can still lose the deposit.
+	local receiveColor = nil
+	if deltaColor == COLOR_RED then
+		receiveColor = color
+	end
+	ApplyMoneyColor(receiveRow.MoneyDisplayFrame, receiveColor)
 	receiveRow:SetLabelColor(color or NORMAL_FONT_COLOR)
 	local delta = EnsureDelta(receiveRow)
 	local sign = EnsureDeltaSign(receiveRow)

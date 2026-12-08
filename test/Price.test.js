@@ -3,7 +3,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const test = require("node:test");
 
-const lua = fs.readFileSync(path.join(__dirname, "..", "Price.lua"), "utf8");
+const lua = fs.readFileSync(path.join(__dirname, "..", "src", "Price.lua"), "utf8");
 const COPPER_PER_SILVER = 100;
 
 function positive(value) {
@@ -119,11 +119,11 @@ test("Price.lua exposes the same decision", () => {
 });
 
 function toc() {
-	return fs.readFileSync(path.join(__dirname, "..", "tabu-auc-ext.toc"), "utf8");
+	return fs.readFileSync(path.join(__dirname, "..", "src", "tabu-auc-ext.toc"), "utf8");
 }
 
 test("price sources are localized", () => {
-	const root = path.join(__dirname, "..");
+	const root = path.join(__dirname, "..", "src");
 	const base = fs.readFileSync(path.join(root, "Locales", "Base.lua"), "utf8");
 	const ru = fs.readFileSync(path.join(root, "Locales", "ruRU.lua"), "utf8");
 	const fr = fs.readFileSync(path.join(root, "Locales", "frFR.lua"), "utf8");
@@ -152,7 +152,7 @@ test("price sources are localized", () => {
 });
 
 test("sell frame prices from the auction's own search", () => {
-	const root = path.join(__dirname, "..");
+	const root = path.join(__dirname, "..", "src");
 	const sell = fs.readFileSync(path.join(root, "SellPrice.lua"), "utf8");
 	const tocText = fs.readFileSync(path.join(root, "tabu-auc-ext.toc"), "utf8");
 	assert.match(tocText, /SellPrice\.lua/);

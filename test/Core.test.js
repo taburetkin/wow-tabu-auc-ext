@@ -3,7 +3,8 @@ const fs = require("node:fs");
 const path = require("node:path");
 const test = require("node:test");
 
-const addonRoot = path.join(__dirname, "..");
+const repoRoot = path.join(__dirname, "..");
+const addonRoot = path.join(repoRoot, "src");
 const lua = fs.readFileSync(path.join(addonRoot, "Core.lua"), "utf8");
 const toc = fs.readFileSync(path.join(addonRoot, "tabu-auc-ext.toc"), "utf8");
 const ru = fs.readFileSync(path.join(addonRoot, "Locales", "ruRU.lua"), "utf8");
@@ -90,7 +91,7 @@ function hidesSmallChange(amount) {
 }
 
 test("addon identity and Forever TOC", () => {
-	assert.equal(path.basename(addonRoot), "tabu-auc-ext");
+	assert.equal(path.basename(repoRoot), "tabu-auc-ext");
 	assert.match(toc, /^## Interface: 16001/m);
 	assert.match(toc, /^## Title: tabu-auc-ext/m);
 	assert.match(toc, /^Locales\\Base\.lua$/m);
@@ -245,6 +246,13 @@ test("cut is quantity times unit price times the house percent", () => {
 	assert.match(ptBR, /GetLocale\(\) ~= "ptBR"/);
 	assert.match(ptBR, /ns\.L\.CUT_LABEL = "Comissão"/);
 	assert.match(ptBR, /ns\.L\.RECEIVE_LABEL = "Você recebe"/);
+});
+
+test("trash uses the faction cut and does not keep a goblin percent", () => {
+	assert.match(lua, /function ns\.TrashCutPercent\(\)/);
+	assert.match(lua, /return FACTION_PERCENT/);
+	assert.equal(lua.includes("housePercent"), false);
+	assert.equal(lua.includes("RememberedCutPercent"), false);
 });
 
 test("a hidden auction house does not refresh the sell frame", () => {

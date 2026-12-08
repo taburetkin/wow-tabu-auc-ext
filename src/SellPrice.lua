@@ -272,6 +272,23 @@ local function ApplyChoice(sellFrame, choice, slotItem)
 	priceInput.TabuAucTooltip = TooltipText(choice)
 end
 
+local function JudgeTrash(fresh, choice, sellFrame)
+	if ns.LastPrice == nil or ns.LastPrice.MarkQuoted == nil or type(TabuAucExtDB) ~= "table" then
+		return
+	end
+	local vendor = VendorUnitPrice(sellFrame)
+	local percent = nil
+	if ns.TrashCutPercent ~= nil then
+		percent = ns.TrashCutPercent()
+	end
+	if not ns.LastPrice.MarkQuoted(TabuAucExtDB, fresh, choice, vendor, percent) then
+		return
+	end
+	if ns.BagSell ~= nil and ns.BagSell.RefreshOpenBags ~= nil then
+		ns.BagSell.RefreshOpenBags()
+	end
+end
+
 local function RefreshPrice(sellFrame)
 	local fresh = FreshItemKey(sellFrame)
 	if fresh == nil then
@@ -284,19 +301,25 @@ local function RefreshPrice(sellFrame)
 		return
 	end
 	local classID = ItemClassID(fresh.itemID)
-	local applied = sellFrame.TabuAucApplied
-	if applied ~= nil and sellFrame.TabuAucShownItem == slotItem then
-		if UnitPriceAmount(sellFrame) ~= applied.amount then
-			ApplyChoice(sellFrame, applied, slotItem)
-		end
-		return
-	end
 	local query = BuildQuery(sellFrame, fresh, classID)
 	local choice = ns.Price.Choose(query)
 	if choice == nil then
 		return
 	end
+	local applied = sellFrame.TabuAucApplied
+	local samePrice = applied ~= nil and sellFrame.TabuAucShownItem == slotItem and applied.amount == choice.amount and applied.source == choice.source
+	if samePrice then
+		if UnitPriceAmount(sellFrame) ~= applied.amount then
+			ApplyChoice(sellFrame, applied, slotItem)
+		end
+		JudgeTrash(fresh, applied, sellFrame)
+		return
+	end
 	ApplyChoice(sellFrame, choice, slotItem)
+	if ns.LastPrice ~= nil then
+		ns.LastPrice.Note(fresh, choice)
+	end
+	JudgeTrash(fresh, choice, sellFrame)
 end
 
 -- IsShown stays true after the auction house hides this frame's parent.
