@@ -1,5 +1,11 @@
 # tabu-auc-ext
 
+## 1.5.1
+
+- The last auction price is kept for your region and ruleset, and separately for Alliance and Horde. A price from the other faction is not kept.
+- The realm name on this game is blank, so a scan could not save a price and the tooltip stayed empty. That scan now saves.
+- An option shows the full stack in the tooltip: quantity times the unit price, minus the cut. It starts off. Off, the line stays the price of one item after the cut.
+
 ## 1.5.0
 
 - A price learned at the auction house is shared with other players who use this addon on the same realm, and a price they learn is remembered here.

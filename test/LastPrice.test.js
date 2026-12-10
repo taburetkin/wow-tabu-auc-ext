@@ -14,8 +14,10 @@ function variant(itemLevel, itemSuffix, battlePetSpeciesID) {
 
 function realmKey(name) {
 	if (typeof name !== "string") return null;
-	const compact = name.replace(/[\s\-']/g, "");
-	if (!/^[A-Za-z0-9]+$/.test(compact)) return null;
+	let compact = name.replace(/[\s\-']/g, "");
+	if (compact === "") return null;
+	if (!/^[A-Za-z0-9_]+$/.test(compact)) compact = compact.replace(/[^A-Za-z0-9_]/g, "");
+	if (compact === "" || !/^[A-Za-z0-9_]+$/.test(compact)) return null;
 	return compact;
 }
 
@@ -45,6 +47,8 @@ function remember(db, note) {
 		bucket = {};
 		item.quotes[realm] = bucket;
 	}
+	const existing = bucket[note.variant];
+	if (existing != null && existing.unit === note.unit && typeof existing.time === "number") return false;
 	bucket[note.variant] = { unit: note.unit, time: note.time };
 	return true;
 }
@@ -67,6 +71,18 @@ function netCopper(unit, percent) {
 	if (typeof unit !== "number" || unit <= 0) return null;
 	if (typeof percent !== "number" || percent < 0) return null;
 	return unit - Math.floor((unit * percent) / 100);
+}
+
+function shownCopper(unit, count, percent, full) {
+	if (full !== true) return netCopper(unit, percent);
+	let stack = count;
+	if (typeof stack !== "number" || stack < 1) stack = 1;
+	else stack = Math.floor(stack);
+	if (typeof unit !== "number" || unit <= 0 || typeof percent !== "number" || percent < 0) return null;
+	const total = stack * unit;
+	const receive = total - Math.floor((total * percent) / 100);
+	if (receive <= 0) return null;
+	return receive;
 }
 
 function cutPercent(shiftDown) {
@@ -127,12 +143,18 @@ test("a scanned price is stored and the suggested price is not", () => {
 	assert.deepEqual(lookup(db, 123, "10:7:0", "Forever"), { unit: 180, time: 40 });
 	assert.equal(remember(db, listed({ source: BLIZZARD })), true);
 	assert.deepEqual(lookup(db, 123, "10:7:0", "Forever"), { unit: 215, time: 50 });
+	assert.equal(remember(db, listed({ source: BLIZZARD, time: 99 })), false);
+	assert.equal(lookup(db, 123, "10:7:0", "Forever").time, 50);
 	assert.equal(lookup(db, 123, "0:0:0", "Forever"), null);
 	assert.equal(lookup(db, 123, "10:7:0", "Other"), null);
 	assert.equal(remember(db, listed({ realm: "Other", unit: 90, time: 8 })), true);
 	assert.deepEqual(lookup(db, 123, "10:7:0", "Forever"), { unit: 215, time: 50 });
 	assert.deepEqual(lookup(db, 123, "10:7:0", "Other"), { unit: 90, time: 8 });
 	assert.equal(remember(db, listed({ realm: "" })), false);
+	assert.equal(realmKey("CAMWOW EU5 Realm 7 PvE"), "CAMWOWEU5Realm7PvE");
+	assert.equal(realmKey("Realm/7"), "Realm7");
+	assert.equal(realmKey("6949"), "6949");
+	assert.equal(realmKey(""), null);
 	assert.equal(lookup({ items: { 1: { quotes: { "0:0:0": { unit: "x", time: 1 } } } } }, 1, "0:0:0", "Forever"), null);
 });
 
@@ -143,6 +165,10 @@ test("the tooltip shows the unit price after the cut", () => {
 	assert.equal(netCopper(215, 15), 183);
 	assert.equal(netCopper(10, 5), 10);
 	assert.equal(netCopper(0, 5), null);
+	assert.equal(shownCopper(215, 5, 5, false), 205);
+	assert.equal(shownCopper(215, 5, 5, true), 1022);
+	assert.equal(shownCopper(215, 5, 15, true), 914);
+	assert.equal(shownCopper(215, null, 5, true), 205);
 	assert.equal(cutPercent(false), 5);
 	assert.equal(cutPercent(true), 15);
 	assert.equal(ageText(1000, 1000), "0h");
@@ -286,7 +312,20 @@ test("the quote is saved from the finished listing and shown without a click hoo
 	assert.match(toc, /LastPrice\.lua/);
 	assert.match(lua, /db\.items\[note\.itemID\]/);
 	assert.match(lua, /bucket\[note\.variant\] = \{ unit = note\.unit, time = note\.time \}/);
+	assert.match(lua, /existing\.unit == note\.unit/);
+	assert.match(lua, /ns\.CaptureAuctionFaction\(\)/);
 	assert.match(lua, /GetNormalizedRealmName/);
+	assert.match(lua, /GetRealmName/);
+	assert.match(lua, /C_AutoComplete\.GetAutoCompleteRealms/);
+	assert.match(lua, /GetCurrentRegionName/);
+	assert.match(lua, /GetCurrentRegion\(\)/);
+	assert.match(lua, /IsGameRuleActive/);
+	assert.equal(lua.includes("UnitGUID"), false);
+	assert.match(lua, /UnitFactionGroup\("player"\)/);
+	assert.match(lua, /world \.\. faction/);
+	assert.match(lua, /showFullAuctionPrice/);
+	assert.match(lua, /ns\.LastPrice\.ShownCopper\(quote\.unit, count, ns\.LastPrice\.CutPercent\(shiftDown\), full\)/);
+	assert.match(lua, /ns\.UnitPrice\.StackCount\(tooltip, tooltipData\)/);
 	assert.match(lua, /item\.trash\[variant\] = unit/);
 	assert.match(lua, /return profit < minimum or profit <= 0/);
 	assert.match(fs.readFileSync(path.join(root, "Core.lua"), "utf8"), /if deltaColor == COLOR_RED then/);

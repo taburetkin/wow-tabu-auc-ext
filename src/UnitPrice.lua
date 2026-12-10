@@ -53,6 +53,10 @@ local function StackCount(tooltip, tooltipData)
 	return nil, nil
 end
 
+function ns.UnitPrice.StackCount(tooltip, tooltipData)
+	return StackCount(tooltip, tooltipData)
+end
+
 local function MaxStack(location, itemID)
 	if location ~= nil and C_Item.GetItemMaxStackSize ~= nil then
 		local size = C_Item.GetItemMaxStackSize(location)

@@ -22,6 +22,8 @@ ns.L = {
 	REMEMBER_PRICE_OPTION_TIP = "When the auction search fills in a unit price, save it for this exact item. The suggested price is not saved.",
 	SHOW_PRICE_OPTION = "Show the last sale price in item tooltips",
 	SHOW_PRICE_OPTION_TIP = "Auc price is what you would keep from that unit price after a 5% cut. Hold Shift for 15%. This can be changed only while remembering is on.",
+	SHOW_FULL_PRICE_OPTION = "Show the full auction price",
+	SHOW_FULL_PRICE_OPTION_TIP = "Auc price is the whole stack: quantity times the unit price, minus the cut. Off shows one item after the cut. Hold Shift for 15%. This can be changed only while the last sale price is shown.",
 	TRASH_PROFIT_OPTION = "Minimum profit over vendor",
 	TRASH_PROFIT_OPTION_TIP = "Extra copper you require above the vendor price. An equal price is always trash, because the deposit can be lost and a vendor sale cannot. 0 adds nothing above that. 15 counts any profit under 15 copper.",
 	SELL_TRASH_OPTION = "Sell our trash with junk",
@@ -37,4 +39,5 @@ ns.L = {
 	MARK_NOT_TRASH = "Manually marked as NO trash",
 	TRASH_CLICK_HINT = "%s - clear trash / set trash",
 	OUTDATED_ADDON = "tabu-auc-ext is out of date. A newer version is available on CurseForge.",
+	SHARE_HEARD = "%s from %s: %s for %s",
 }

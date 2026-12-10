@@ -76,6 +76,8 @@ local function ReceiveCopper(quantity, unitPrice, percent)
 	return totalPrice - commission
 end
 
+ns.ReceiveCopper = ReceiveCopper
+
 local COLOR_GREEN = "green"
 local COLOR_RED = "red"
 
@@ -209,6 +211,8 @@ local function CaptureFaction()
 		openFaction = faction
 	end
 end
+
+ns.CaptureAuctionFaction = CaptureFaction
 
 local function EnsurePriceRow(sellFrame, field, layoutIndex, label)
 	local row = sellFrame[field]

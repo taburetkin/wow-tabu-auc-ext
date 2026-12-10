@@ -32,6 +32,9 @@ ns.L.REMEMBER_PRICE_OPTION_TIP = "Quand la recherche de l'hôtel des ventes insc
 ns.L.SHOW_PRICE_OPTION = "Afficher le dernier prix de vente dans l'infobulle"
 ns.L.SHOW_PRICE_OPTION_TIP = "« Prix HV » est ce que vous garderiez de ce prix unitaire après une commission de 5 %. Maintenez Maj pour 15 %. Modifiable seulement si la mémorisation est activée."
 -- Draft. Not reviewed by a speaker.
+ns.L.SHOW_FULL_PRICE_OPTION = "Afficher le prix d'enchère complet"
+ns.L.SHOW_FULL_PRICE_OPTION_TIP = "« Prix HV » porte sur toute la pile : quantité multipliée par le prix unitaire, moins la commission. Désactivé, le prix d'un seul objet après commission reste affiché. Maintenez Maj pour 15 %. Modifiable seulement si l'affichage du prix est activé."
+-- Draft. Not reviewed by a speaker.
 ns.L.TRASH_PROFIT_OPTION = "Profit minimum au-dessus du vendeur"
 ns.L.TRASH_PROFIT_OPTION_TIP = "Cuivre de profit exigé en plus du prix du vendeur. Un prix égal est toujours du rebut : le dépôt peut être perdu, une vente au vendeur non. 0 n'ajoute rien à cela. 15 compte tout profit inférieur à 15 cuivres."
 -- Draft. Not reviewed by a speaker.
@@ -49,3 +52,5 @@ ns.L.MARK_NOT_TRASH = "Marqué à la main comme PAS un rebut"
 ns.L.TRASH_CLICK_HINT = "%s — retirer le rebut / marquer comme rebut"
 -- Draft. Not reviewed by a speaker.
 ns.L.OUTDATED_ADDON = "tabu-auc-ext est obsolète. Une version plus récente est disponible sur CurseForge."
+-- Draft. Not reviewed by a speaker.
+ns.L.SHARE_HEARD = "%s de %s : %s pour %s"

@@ -312,10 +312,9 @@ local function RefreshPrice(sellFrame)
 		if UnitPriceAmount(sellFrame) ~= applied.amount then
 			ApplyChoice(sellFrame, applied, slotItem)
 		end
-		JudgeTrash(fresh, applied, sellFrame)
-		return
+	else
+		ApplyChoice(sellFrame, choice, slotItem)
 	end
-	ApplyChoice(sellFrame, choice, slotItem)
 	if ns.LastPrice ~= nil then
 		ns.LastPrice.Note(fresh, choice)
 	end
@@ -329,8 +328,14 @@ end
 
 local refreshScheduled = {}
 
+local refreshAgain = {}
+
 local function ScheduleRefresh(sellFrame)
-	if sellFrame == nil or refreshScheduled[sellFrame] then
+	if sellFrame == nil then
+		return
+	end
+	if refreshScheduled[sellFrame] then
+		refreshAgain[sellFrame] = true
 		return
 	end
 	refreshScheduled[sellFrame] = true
@@ -338,6 +343,10 @@ local function ScheduleRefresh(sellFrame)
 		refreshScheduled[sellFrame] = nil
 		if SellFrameVisible(sellFrame) then
 			RefreshPrice(sellFrame)
+		end
+		if refreshAgain[sellFrame] then
+			refreshAgain[sellFrame] = nil
+			ScheduleRefresh(sellFrame)
 		end
 	end)
 end

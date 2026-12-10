@@ -3,7 +3,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const test = require("node:test");
 
-const LAST_PUBLISHED = "1.5.0";
+const LAST_PUBLISHED = "1.5.1";
 const SHARE = "share";
 const QUIET = 600;
 const HEARD_LIMIT = 20;
@@ -28,6 +28,25 @@ function compare(left, right) {
 function releaseVersion(metadata) {
 	if (compare(metadata, metadata) === 0) return metadata;
 	return LAST_PUBLISHED;
+}
+
+function isDevelopment(metadata) {
+	return typeof metadata === "string" && metadata !== "" && compare(metadata, metadata) !== 0;
+}
+
+function heardLine(formatText, version, player, item, price) {
+	if (typeof formatText !== "string" || typeof version !== "string" || version === "") return null;
+	if (typeof player !== "string" || player === "" || typeof item !== "string" || item === "") return null;
+	if (typeof price !== "string" || price === "") return null;
+	const values = [version, player, item, price];
+	let index = 0;
+	const line = formatText.replace(/%s/g, () => {
+		const value = values[index];
+		index += 1;
+		return value == null ? "" : value;
+	});
+	if (index !== 4) return null;
+	return line;
 }
 
 function parse(text) {
@@ -181,11 +200,23 @@ test("versions compare as major, minor, then patch", () => {
 	assert.equal(compare("@project-version@", "1.4.0"), null);
 });
 
+test("only the working copy prints an incoming price", () => {
+	const formatText = "%s from %s: %s for %s";
+	assert.equal(isDevelopment("@project-version@"), true);
+	assert.equal(isDevelopment("1.5.0-dirty"), true);
+	assert.equal(isDevelopment("dev"), true);
+	assert.equal(isDevelopment("1.5.0"), false);
+	assert.equal(isDevelopment(null), false);
+	assert.equal(heardLine(formatText, "1.5.0", "Bob", "Linen Cloth", "1g"), "1.5.0 from Bob: Linen Cloth for 1g");
+	assert.equal(heardLine(formatText, "1.5.0", "Bob", "", "1g"), null);
+	assert.equal(isDevelopment("1.5.0") ? heardLine(formatText, "1.5.0", "Bob", "Linen Cloth", "1g") : null, null);
+});
+
 test("the working copy reports the last published version", () => {
 	assert.equal(releaseVersion("1.4.0"), "1.4.0");
 	assert.equal(releaseVersion("1.5.0"), "1.5.0");
-	assert.equal(releaseVersion("@project-version@"), "1.5.0");
-	assert.equal(releaseVersion(null), "1.5.0");
+	assert.equal(releaseVersion("@project-version@"), "1.5.1");
+	assert.equal(releaseVersion(null), "1.5.1");
 });
 
 test("a price line round-trips and a broken tail still carries the version", () => {
@@ -235,7 +266,7 @@ test("a local price is queued once per variant and remembering off clears the qu
 	const db = { rememberLastPrice: true };
 	const queue = {};
 	assert.equal(offer(db, queue, 5, "1:0:0", 20, "@project-version@", "Forever", 1000), true);
-	assert.equal(queue["5\n1:0:0"], "1 1.5.0 5 1:0:0 20 Forever");
+	assert.equal(queue["5\n1:0:0"], "1 1.5.1 5 1:0:0 20 Forever");
 	assert.equal(offer(db, queue, 5, "1:0:0", 30, "1.4.0", "Area 52", 1000), true);
 	assert.equal(queue["5\n1:0:0"], "1 1.4.0 5 1:0:0 30 Area52");
 	assert.equal(offer(db, queue, 6, "0:0:0", 1, "1.4.0", "", 1000), false);
@@ -275,7 +306,7 @@ test("the addon joins its channel and sends only a remembered local price", () =
 	const toc = fs.readFileSync(path.join(root, "tabu-auc-ext.toc"), "utf8");
 	const base = fs.readFileSync(path.join(root, "Locales", "Base.lua"), "utf8");
 	assert.match(toc, /PriceShare\.lua/);
-	assert.match(lua, /LAST_PUBLISHED = "1\.5\.0"/);
+	assert.match(lua, /LAST_PUBLISHED = "1\.5\.1"/);
 	assert.match(lua, /CHANNEL = "tabuaucext"/);
 	assert.match(lua, /PREFIX = "TabuAucExt"/);
 	assert.match(lua, /C_ChatInfo\.RegisterAddonMessagePrefix\(PREFIX\)/);
@@ -284,6 +315,15 @@ test("the addon joins its channel and sends only a remembered local price", () =
 	assert.match(lua, /LeaveChannelByName\(CHANNEL\)/);
 	assert.match(lua, /frame:RegisterEvent\("CHAT_MSG_ADDON"\)/);
 	assert.match(lua, /print\(ns\.L\.OUTDATED_ADDON\)/);
+	assert.match(lua, /return ns\.PriceShare\.Compare\(metadata, metadata\) ~= 0/);
+	assert.match(lua, /C_Item\.GetItemNameByID\(itemID\)/);
+	assert.match(lua, /GetCoinTextureString\(copper, 12\)/);
+	assert.match(lua, /C_Item\.RequestLoadItemDataByID\(itemID\)/);
+	assert.match(lua, /frame:RegisterEvent\("ITEM_DATA_LOAD_RESULT"\)/);
+	assert.match(lua, /ns\.PriceShare\.IsDevelopment\(metadata\) ~= true/);
+	assert.match(lua, /ns\.PriceShare\.IsDevelopment\(Metadata\(\)\) ~= true/);
+	assert.match(lua, /print\(line\)/);
+	assert.match(base, /SHARE_HEARD = "%s from %s: %s for %s"/);
 	assert.match(lua, /db\.announcedAddonVersion = remote/);
 	assert.match(lua, /source = "share"/);
 	assert.match(lua, /parsed\.realm/);

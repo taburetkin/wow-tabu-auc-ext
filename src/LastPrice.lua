@@ -57,23 +57,128 @@ function ns.LastPrice.RealmKey(name)
 		return nil
 	end
 	local compact = name:gsub("[%s%-']", "")
+	if compact == "" then
+		return nil
+	end
+	if compact:match("^%w+$") == nil then
+		compact = compact:gsub("%W", "")
+	end
 	if compact == "" or compact:match("^%w+$") == nil then
 		return nil
 	end
 	return compact
 end
 
-function ns.LastPrice.CurrentRealm()
-	local name = nil
+local function FirstRealmName()
+	local names = {}
 	if GetNormalizedRealmName ~= nil then
-		name = GetNormalizedRealmName()
+		names[#names + 1] = GetNormalizedRealmName()
 	end
-	if not Readable(name) or type(name) ~= "string" or name == "" then
-		if GetRealmName ~= nil then
-			name = GetRealmName()
+	if GetRealmName ~= nil then
+		names[#names + 1] = GetRealmName()
+	end
+	if C_AutoComplete ~= nil and C_AutoComplete.GetAutoCompleteRealms ~= nil then
+		local realms = C_AutoComplete.GetAutoCompleteRealms()
+		if type(realms) == "table" then
+			names[#names + 1] = realms[1]
 		end
 	end
-	return ns.LastPrice.RealmKey(name)
+	for index = 1, #names do
+		local key = ns.LastPrice.RealmKey(names[index])
+		if key ~= nil then
+			return key
+		end
+	end
+	return nil
+end
+
+-- GetCurrentRegion() is 1-based, the same order AceDB uses.
+local REGION_BY_ID = { "US", "KR", "EU", "TW", "CN" }
+
+local function RuleActive(rule)
+	if rule == nil or C_GameRules == nil or C_GameRules.IsGameRuleActive == nil then
+		return false
+	end
+	local active = C_GameRules.IsGameRuleActive(rule)
+	return Readable(active) and active == true
+end
+
+-- Forever has no realm list. One auction house is a region plus a ruleset.
+local function RulesetKey()
+	if Enum == nil or Enum.GameRule == nil then
+		return nil
+	end
+	local rules = Enum.GameRule
+	if RuleActive(rules.HardcoreRuleset) then
+		return "Hardcore"
+	end
+	local rp = RuleActive(rules.RPRuleset)
+	local pvp = RuleActive(rules.PvPRuleset)
+	if rp and pvp then
+		return "RPPvP"
+	end
+	if rp then
+		return "RP"
+	end
+	if pvp then
+		return "PvP"
+	end
+	if C_GameRules ~= nil and C_GameRules.IsGameRuleActive ~= nil then
+		return "PvE"
+	end
+	return nil
+end
+
+local function RegionKey()
+	if GetCurrentRegionName ~= nil then
+		local named = ns.LastPrice.RealmKey(GetCurrentRegionName())
+		if named ~= nil then
+			return named
+		end
+	end
+	if GetCurrentRegion == nil then
+		return nil
+	end
+	local id = GetCurrentRegion()
+	if not Readable(id) or type(id) ~= "number" then
+		return nil
+	end
+	return REGION_BY_ID[id]
+end
+
+local FACTION_ALLIANCE = "Alliance"
+local FACTION_HORDE = "Horde"
+
+-- Alliance and Horde each have their own auction house. A neutral tag is not one of them.
+local function PlayerFaction()
+	if UnitFactionGroup == nil then
+		return nil
+	end
+	local faction = UnitFactionGroup("player")
+	if not Readable(faction) or type(faction) ~= "string" then
+		return nil
+	end
+	if faction ~= FACTION_ALLIANCE and faction ~= FACTION_HORDE then
+		return nil
+	end
+	return faction
+end
+
+function ns.LastPrice.CurrentRealm()
+	local world = FirstRealmName()
+	if world == nil then
+		local region = RegionKey()
+		local ruleset = RulesetKey()
+		if region == nil or ruleset == nil then
+			return nil
+		end
+		world = ns.LastPrice.RealmKey(region .. ruleset)
+	end
+	local faction = PlayerFaction()
+	if world == nil or faction == nil then
+		return nil
+	end
+	return ns.LastPrice.RealmKey(world .. faction)
 end
 
 function ns.LastPrice.ShouldRemember(note)
@@ -123,6 +228,10 @@ function ns.LastPrice.Remember(db, note)
 	if type(bucket) ~= "table" or type(bucket.unit) == "number" then
 		bucket = {}
 		item.quotes[realm] = bucket
+	end
+	local existing = bucket[note.variant]
+	if type(existing) == "table" and existing.unit == note.unit and type(existing.time) == "number" then
+		return false
 	end
 	bucket[note.variant] = { unit = note.unit, time = note.time }
 	return true
@@ -175,6 +284,25 @@ function ns.LastPrice.NetCopper(unit, percent)
 		return nil
 	end
 	return unit - math.floor(unit * percent / 100)
+end
+
+function ns.LastPrice.ShownCopper(unit, count, percent, full)
+	if full ~= true then
+		return ns.LastPrice.NetCopper(unit, percent)
+	end
+	if type(count) ~= "number" or count < 1 then
+		count = 1
+	else
+		count = math.floor(count)
+	end
+	if ns.ReceiveCopper == nil then
+		return nil
+	end
+	local total = ns.ReceiveCopper(count, unit, percent)
+	if type(total) ~= "number" or total <= 0 then
+		return nil
+	end
+	return total
 end
 
 local SECONDS_PER_HOUR = 3600
@@ -465,6 +593,9 @@ local function RefreshShownTooltip()
 end
 
 function ns.LastPrice.Note(fresh, choice)
+	if ns.CaptureAuctionFaction ~= nil then
+		ns.CaptureAuctionFaction()
+	end
 	if not FactionListing() then
 		return
 	end
@@ -647,7 +778,15 @@ function ns.LastPrice.OnTooltip(tooltip, tooltipData)
 						shiftDown = true
 					end
 				end
-				local net = ns.LastPrice.NetCopper(quote.unit, ns.LastPrice.CutPercent(shiftDown))
+				local full = TabuAucExtDB.showFullAuctionPrice == true
+				local count = 1
+				if full and ns.UnitPrice ~= nil and ns.UnitPrice.StackCount ~= nil then
+					local stack = ns.UnitPrice.StackCount(tooltip, tooltipData)
+					if type(stack) == "number" and stack >= 1 then
+						count = stack
+					end
+				end
+				local net = ns.LastPrice.ShownCopper(quote.unit, count, ns.LastPrice.CutPercent(shiftDown), full)
 				local age = ns.LastPrice.AgeText(quote.time, time())
 				if net ~= nil and age ~= nil then
 					AddAucPriceLine(tooltip, net, age)
@@ -706,6 +845,9 @@ function ns.LastPrice.AddOptions(category)
 	if type(TabuAucExtDB.showLastPrice) ~= "boolean" then
 		TabuAucExtDB.showLastPrice = true
 	end
+	if type(TabuAucExtDB.showFullAuctionPrice) ~= "boolean" then
+		TabuAucExtDB.showFullAuctionPrice = false
+	end
 	if type(TabuAucExtDB.minTrashProfit) ~= "number" then
 		TabuAucExtDB.minTrashProfit = MIN_TRASH_PROFIT
 	end
@@ -736,6 +878,22 @@ function ns.LastPrice.AddOptions(category)
 	local child = Settings.CreateCheckbox(category, show, ns.L.SHOW_PRICE_OPTION_TIP)
 	child:SetParentInitializer(parent, function()
 		return remember:GetValue()
+	end)
+	local full = Settings.RegisterAddOnSetting(
+		category,
+		addonName .. "_showFullAuctionPrice",
+		"showFullAuctionPrice",
+		TabuAucExtDB,
+		Settings.VarType.Boolean,
+		ns.L.SHOW_FULL_PRICE_OPTION,
+		false
+	)
+	local fullBox = Settings.CreateCheckbox(category, full, ns.L.SHOW_FULL_PRICE_OPTION_TIP)
+	fullBox:SetParentInitializer(child, function()
+		return remember:GetValue() and show:GetValue()
+	end)
+	full:SetValueChangedCallback(function()
+		RefreshShownTooltip()
 	end)
 	if Settings.CreateSlider == nil or Settings.CreateSliderOptions == nil or Settings.VarType == nil or Settings.VarType.Number == nil then
 		return

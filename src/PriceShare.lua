@@ -4,7 +4,7 @@ ns.PriceShare = {}
 
 -- CurseForge substitutes the TOC version only in a published zip.
 -- The working copy keeps @project-version@ and announces this number instead.
-ns.PriceShare.LAST_PUBLISHED = "1.5.0"
+ns.PriceShare.LAST_PUBLISHED = "1.5.1"
 ns.PriceShare.PREFIX = "TabuAucExt"
 ns.PriceShare.CHANNEL = "tabuaucext"
 
@@ -72,6 +72,39 @@ function ns.PriceShare.ReleaseVersion(metadata)
 		return metadata
 	end
 	return ns.PriceShare.LAST_PUBLISHED
+end
+
+function ns.PriceShare.IsDevelopment(metadata)
+	if type(metadata) ~= "string" or metadata == "" then
+		return false
+	end
+	return ns.PriceShare.Compare(metadata, metadata) ~= 0
+end
+
+function ns.PriceShare.HeardLine(formatText, version, player, item, price)
+	if type(formatText) ~= "string" or type(version) ~= "string" or version == "" then
+		return nil
+	end
+	if type(player) ~= "string" or player == "" or type(item) ~= "string" or item == "" then
+		return nil
+	end
+	if type(price) ~= "string" or price == "" then
+		return nil
+	end
+	local values = { version, player, item, price }
+	local index = 0
+	local line, count = formatText:gsub("%%s", function()
+		index = index + 1
+		local value = values[index]
+		if type(value) ~= "string" then
+			return ""
+		end
+		return (value:gsub("%%", "%%%%"))
+	end)
+	if count ~= 4 then
+		return nil
+	end
+	return line
 end
 
 function ns.PriceShare.Parse(text)
@@ -362,25 +395,120 @@ local function RefreshShownTooltip()
 	GameTooltip:RefreshDataNextUpdate()
 end
 
+local function ShortName(sender)
+	if not Readable(sender) or type(sender) ~= "string" or sender == "" then
+		return nil
+	end
+	if Ambiguate == nil then
+		return sender
+	end
+	local short = Ambiguate(sender, "none")
+	if not Readable(short) or type(short) ~= "string" or short == "" then
+		return nil
+	end
+	return short
+end
+
 local function IsSelf(sender)
-	if not Readable(sender) or type(sender) ~= "string" then
+	if UnitName == nil then
 		return false
 	end
-	if UnitName == nil then
+	local short = ShortName(sender)
+	if short == nil then
 		return false
 	end
 	local player = UnitName("player")
 	if not Readable(player) or type(player) ~= "string" or player == "" then
 		return false
 	end
-	local short = sender
-	if Ambiguate ~= nil then
-		short = Ambiguate(sender, "none")
-		if not Readable(short) or type(short) ~= "string" then
-			return false
+	return short == player
+end
+
+local pendingHeard = {}
+
+local function CoinText(copper)
+	if type(copper) ~= "number" or copper <= 0 or copper ~= math.floor(copper) then
+		return nil
+	end
+	if GetCoinTextureString ~= nil then
+		local text = GetCoinTextureString(copper, 12)
+		if Readable(text) and type(text) == "string" and text ~= "" then
+			return text
 		end
 	end
-	return short == player
+	return tostring(copper)
+end
+
+local function KnownItemName(itemID)
+	if C_Item == nil or C_Item.GetItemNameByID == nil then
+		return nil
+	end
+	local name = C_Item.GetItemNameByID(itemID)
+	if not Readable(name) or type(name) ~= "string" or name == "" then
+		return nil
+	end
+	return name
+end
+
+local function PrintHeard(version, player, item, price)
+	if ns.PriceShare.IsDevelopment(Metadata()) ~= true or ns.L == nil then
+		return
+	end
+	local line = ns.PriceShare.HeardLine(ns.L.SHARE_HEARD, version, player, item, price)
+	if line ~= nil then
+		print(line)
+	end
+end
+
+function ns.PriceShare.Report(metadata, version, sender, itemID, unit)
+	if ns.PriceShare.IsDevelopment(metadata) ~= true then
+		return
+	end
+	local player = ShortName(sender)
+	local price = CoinText(unit)
+	if player == nil or price == nil or type(itemID) ~= "number" then
+		return
+	end
+	local name = KnownItemName(itemID)
+	if name ~= nil then
+		PrintHeard(version, player, name, price)
+		return
+	end
+	pendingHeard[#pendingHeard + 1] = {
+		version = version,
+		player = player,
+		itemID = itemID,
+		price = price,
+	}
+	if C_Item ~= nil and C_Item.RequestLoadItemDataByID ~= nil then
+		C_Item.RequestLoadItemDataByID(itemID)
+		return
+	end
+	pendingHeard[#pendingHeard] = nil
+	PrintHeard(version, player, "#" .. itemID, price)
+end
+
+function ns.PriceShare.OnItemData(itemID, success)
+	if type(itemID) ~= "number" then
+		return
+	end
+	local name = nil
+	if success == true then
+		name = KnownItemName(itemID)
+	end
+	if name == nil then
+		name = "#" .. itemID
+	end
+	local kept = {}
+	for index = 1, #pendingHeard do
+		local row = pendingHeard[index]
+		if row.itemID == itemID then
+			PrintHeard(row.version, row.player, name, row.price)
+		else
+			kept[#kept + 1] = row
+		end
+	end
+	pendingHeard = kept
 end
 
 function ns.PriceShare.OnAddonMessage(prefix, text, _, sender)
@@ -399,6 +527,9 @@ function ns.PriceShare.OnAddonMessage(prefix, text, _, sender)
 	local parsed = ns.PriceShare.Parse(text)
 	if parsed == nil or type(TabuAucExtDB) ~= "table" then
 		return
+	end
+	if parsed.itemID ~= nil then
+		ns.PriceShare.Report(Metadata(), parsed.version, sender, parsed.itemID, parsed.unit)
 	end
 	ns.PriceShare.Notice(TabuAucExtDB, parsed.version, ns.PriceShare.ReleaseVersion(Metadata()))
 	if parsed.itemID == nil or TabuAucExtDB.rememberLastPrice ~= true or ns.LastPrice == nil then
@@ -427,9 +558,14 @@ local frame = CreateFrame("Frame")
 frame:RegisterEvent("PLAYER_LOGIN")
 frame:RegisterEvent("PLAYER_ENTERING_WORLD")
 frame:RegisterEvent("CHAT_MSG_ADDON")
+frame:RegisterEvent("ITEM_DATA_LOAD_RESULT")
 frame:SetScript("OnEvent", function(_, event, ...)
 	if event == "CHAT_MSG_ADDON" then
 		ns.PriceShare.OnAddonMessage(...)
+		return
+	end
+	if event == "ITEM_DATA_LOAD_RESULT" then
+		ns.PriceShare.OnItemData(...)
 		return
 	end
 	ns.PriceShare.Sync()

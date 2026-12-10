@@ -32,6 +32,9 @@ ns.L.REMEMBER_PRICE_OPTION_TIP = "Quando a busca da casa de leilões preenche um
 ns.L.SHOW_PRICE_OPTION = "Mostrar o último preço de venda na dica"
 ns.L.SHOW_PRICE_OPTION_TIP = "«Preço do leilão» é o que você ficaria desse preço unitário após uma comissão de 5%. Segure Shift para 15%. Só muda enquanto a memória estiver ligada."
 -- Draft. Not reviewed by a speaker.
+ns.L.SHOW_FULL_PRICE_OPTION = "Mostrar o preço de leilão completo"
+ns.L.SHOW_FULL_PRICE_OPTION_TIP = "«Preço do leilão» vale para a pilha: quantidade vezes o preço unitário, menos a comissão. Desligado, fica o preço de uma unidade após a comissão. Segure Shift para 15%. Só muda enquanto o preço está sendo mostrado."
+-- Draft. Not reviewed by a speaker.
 ns.L.TRASH_PROFIT_OPTION = "Lucro mínimo acima do comerciante"
 ns.L.TRASH_PROFIT_OPTION_TIP = "Cobre de lucro que você exige acima do preço do comerciante. Um preço igual é sempre lixo: o depósito pode ser perdido, e a venda ao comerciante não. 0 não pede nada além disso. 15 conta qualquer lucro abaixo de 15 de cobre."
 -- Draft. Not reviewed by a speaker.
@@ -49,3 +52,5 @@ ns.L.MARK_NOT_TRASH = "Marcado à mão como NÃO lixo"
 ns.L.TRASH_CLICK_HINT = "%s — tirar o lixo / marcar como lixo"
 -- Draft. Not reviewed by a speaker.
 ns.L.OUTDATED_ADDON = "tabu-auc-ext está desatualizado. Há uma versão mais recente na CurseForge."
+-- Draft. Not reviewed by a speaker.
+ns.L.SHARE_HEARD = "%s de %s: %s por %s"

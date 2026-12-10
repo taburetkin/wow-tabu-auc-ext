@@ -32,6 +32,9 @@ ns.L.REMEMBER_PRICE_OPTION_TIP = "Trägt die Auktionssuche einen Stückpreis ein
 ns.L.SHOW_PRICE_OPTION = "Letzten Verkaufspreis im Tooltip anzeigen"
 ns.L.SHOW_PRICE_OPTION_TIP = "„AH-Preis“ ist der Betrag, den Ihr von diesem Stückpreis nach 5 % Provision behalten würdet. Umschalttaste gedrückt halten zeigt 15 %. Änderbar nur, solange das Merken aktiv ist."
 -- Draft. Not reviewed by a speaker.
+ns.L.SHOW_FULL_PRICE_OPTION = "Vollen Auktionspreis anzeigen"
+ns.L.SHOW_FULL_PRICE_OPTION_TIP = "Der AH-Preis gilt für den ganzen Stapel: Menge mal Stückpreis, abzüglich der Provision. Aus bleibt der Preis eines Stücks nach der Provision. Umschalt hält 15 %. Änderbar nur, solange der Preis angezeigt wird."
+-- Draft. Not reviewed by a speaker.
 ns.L.TRASH_PROFIT_OPTION = "Mindestgewinn über dem Händler"
 ns.L.TRASH_PROFIT_OPTION_TIP = "Kupfer Gewinn, den Ihr über dem Händlerpreis verlangt. Ein gleicher Preis ist immer Plunder: Die Anzahlung kann verloren gehen, ein Händlerverkauf nicht. 0 fordert nichts darüber hinaus. 15 zählt jeden Gewinn unter 15 Kupfer."
 -- Draft. Not reviewed by a speaker.
@@ -49,3 +52,5 @@ ns.L.MARK_NOT_TRASH = "Von Hand als KEIN Plunder markiert"
 ns.L.TRASH_CLICK_HINT = "%s — Plunder aufheben / als Plunder markieren"
 -- Draft. Not reviewed by a speaker.
 ns.L.OUTDATED_ADDON = "tabu-auc-ext ist veraltet. Eine neuere Version gibt es auf CurseForge."
+-- Draft. Not reviewed by a speaker.
+ns.L.SHARE_HEARD = "%s von %s: %s für %s"

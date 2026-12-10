@@ -33,6 +33,9 @@ ns.L.REMEMBER_PRICE_OPTION_TIP = "Cuando la búsqueda de la casa de subastas rel
 ns.L.SHOW_PRICE_OPTION = "Mostrar el último precio de venta en la descripción"
 ns.L.SHOW_PRICE_OPTION_TIP = "«Precio de subasta» es lo que conservarías de ese precio unitario tras una comisión del 5 %. Mantén Mayús para el 15 %. Solo se cambia si el recuerdo está activado."
 -- Draft. Not reviewed by a speaker.
+ns.L.SHOW_FULL_PRICE_OPTION = "Mostrar el precio de subasta completo"
+ns.L.SHOW_FULL_PRICE_OPTION_TIP = "«Precio de subasta» es la pila: cantidad por precio unitario, menos la comisión. Desactivado, se muestra el precio de una unidad tras la comisión. Mantén Mayús para el 15 %. Solo se cambia mientras se muestra el precio."
+-- Draft. Not reviewed by a speaker.
 ns.L.TRASH_PROFIT_OPTION = "Ganancia mínima sobre el vendedor"
 ns.L.TRASH_PROFIT_OPTION_TIP = "Cobre de ganancia que exiges sobre el precio del vendedor. Un precio igual siempre es basura: el depósito se puede perder y una venta al vendedor no. 0 no pide nada más. 15 cuenta toda ganancia menor de 15 de cobre."
 -- Draft. Not reviewed by a speaker.
@@ -50,3 +53,5 @@ ns.L.MARK_NOT_TRASH = "Marcado a mano como NO basura"
 ns.L.TRASH_CLICK_HINT = "%s — quitar la basura / marcar como basura"
 -- Draft. Not reviewed by a speaker.
 ns.L.OUTDATED_ADDON = "tabu-auc-ext está desactualizado. Hay una versión más reciente en CurseForge."
+-- Draft. Not reviewed by a speaker.
+ns.L.SHARE_HEARD = "%s de %s: %s por %s"
