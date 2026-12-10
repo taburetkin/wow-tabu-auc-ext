@@ -47,3 +47,5 @@ ns.L.TRASH_CLICK_RIGHT = "Rechtsklick"
 ns.L.MARK_TRASH = "Von Hand als Plunder markiert"
 ns.L.MARK_NOT_TRASH = "Von Hand als KEIN Plunder markiert"
 ns.L.TRASH_CLICK_HINT = "%s — Plunder aufheben / als Plunder markieren"
+-- Draft. Not reviewed by a speaker.
+ns.L.OUTDATED_ADDON = "tabu-auc-ext ist veraltet. Eine neuere Version gibt es auf CurseForge."

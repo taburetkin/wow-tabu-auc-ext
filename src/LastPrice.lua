@@ -52,12 +52,36 @@ function ns.LastPrice.Identity(key)
 	return key.itemID, ns.LastPrice.Variant(level, suffix, species)
 end
 
+function ns.LastPrice.RealmKey(name)
+	if not Readable(name) or type(name) ~= "string" then
+		return nil
+	end
+	local compact = name:gsub("[%s%-']", "")
+	if compact == "" or compact:match("^%w+$") == nil then
+		return nil
+	end
+	return compact
+end
+
+function ns.LastPrice.CurrentRealm()
+	local name = nil
+	if GetNormalizedRealmName ~= nil then
+		name = GetNormalizedRealmName()
+	end
+	if not Readable(name) or type(name) ~= "string" or name == "" then
+		if GetRealmName ~= nil then
+			name = GetRealmName()
+		end
+	end
+	return ns.LastPrice.RealmKey(name)
+end
+
 function ns.LastPrice.ShouldRemember(note)
 	if type(note) ~= "table" or note.remember ~= true or note.userEdited == true then
 		return false
 	end
 	-- A search price for this item. The red suggestion is not a search result.
-	if note.source ~= ns.Price.EXACT and note.source ~= ns.Price.TYPE and note.source ~= ns.Price.BLIZZARD then
+	if note.source ~= ns.Price.EXACT and note.source ~= ns.Price.TYPE and note.source ~= ns.Price.BLIZZARD and note.source ~= "share" then
 		return false
 	end
 	if type(note.unit) ~= "number" or note.unit <= 0 then
@@ -67,6 +91,9 @@ function ns.LastPrice.ShouldRemember(note)
 		return false
 	end
 	if type(note.variant) ~= "string" or note.variant == "" then
+		return false
+	end
+	if ns.LastPrice.RealmKey(note.realm) == nil then
 		return false
 	end
 	if type(note.time) ~= "number" then
@@ -91,22 +118,39 @@ function ns.LastPrice.Remember(db, note)
 	if type(item.quotes) ~= "table" then
 		item.quotes = {}
 	end
-	item.quotes[note.variant] = { unit = note.unit, time = note.time }
+	local realm = ns.LastPrice.RealmKey(note.realm)
+	local bucket = item.quotes[realm]
+	if type(bucket) ~= "table" or type(bucket.unit) == "number" then
+		bucket = {}
+		item.quotes[realm] = bucket
+	end
+	bucket[note.variant] = { unit = note.unit, time = note.time }
 	return true
 end
 
-function ns.LastPrice.Lookup(db, itemID, variant)
+function ns.LastPrice.Lookup(db, itemID, variant, realm)
 	if type(db) ~= "table" or type(db.items) ~= "table" then
 		return nil
 	end
 	if type(itemID) ~= "number" or type(variant) ~= "string" then
 		return nil
 	end
+	local key = ns.LastPrice.RealmKey(realm)
+	if key == nil then
+		key = ns.LastPrice.CurrentRealm()
+	end
+	if key == nil then
+		return nil
+	end
 	local item = db.items[itemID]
 	if type(item) ~= "table" or type(item.quotes) ~= "table" then
 		return nil
 	end
-	local quote = item.quotes[variant]
+	local bucket = item.quotes[key]
+	if type(bucket) ~= "table" or type(bucket.unit) == "number" then
+		return nil
+	end
+	local quote = bucket[variant]
 	if type(quote) ~= "table" then
 		return nil
 	end
@@ -306,9 +350,13 @@ local function ExactUnit(item, variant)
 		end
 	end
 	if type(item.quotes) == "table" then
-		local quote = item.quotes[variant]
-		if type(quote) == "table" and type(quote.unit) == "number" and quote.unit > 0 then
-			return quote.unit, legacyLoss
+		local realm = ns.LastPrice.CurrentRealm()
+		local bucket = realm ~= nil and item.quotes[realm] or nil
+		if type(bucket) == "table" and type(bucket.unit) ~= "number" then
+			local quote = bucket[variant]
+			if type(quote) == "table" and type(quote.unit) == "number" and quote.unit > 0 then
+				return quote.unit, legacyLoss
+			end
 		end
 	end
 	return nil, legacyLoss
@@ -440,10 +488,14 @@ function ns.LastPrice.Note(fresh, choice)
 		unit = choice.amount,
 		itemID = itemID,
 		variant = variant,
+		realm = ns.LastPrice.CurrentRealm(),
 		time = time(),
 	})
 	if wrote then
 		RefreshShownTooltip()
+		if ns.PriceShare ~= nil and ns.PriceShare.Offer ~= nil then
+			ns.PriceShare.Offer(itemID, variant, choice.amount)
+		end
 	end
 end
 
@@ -675,6 +727,11 @@ function ns.LastPrice.AddOptions(category)
 		ns.L.SHOW_PRICE_OPTION,
 		true
 	)
+	remember:SetValueChangedCallback(function()
+		if ns.PriceShare ~= nil and ns.PriceShare.Sync ~= nil then
+			ns.PriceShare.Sync()
+		end
+	end)
 	local parent = Settings.CreateCheckbox(category, remember, ns.L.REMEMBER_PRICE_OPTION_TIP)
 	local child = Settings.CreateCheckbox(category, show, ns.L.SHOW_PRICE_OPTION_TIP)
 	child:SetParentInitializer(parent, function()

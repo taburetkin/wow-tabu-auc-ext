@@ -12,9 +12,17 @@ function variant(itemLevel, itemSuffix, battlePetSpeciesID) {
 	return [itemLevel || 0, itemSuffix || 0, battlePetSpeciesID || 0].join(":");
 }
 
+function realmKey(name) {
+	if (typeof name !== "string") return null;
+	const compact = name.replace(/[\s\-']/g, "");
+	if (!/^[A-Za-z0-9]+$/.test(compact)) return null;
+	return compact;
+}
+
 function shouldRemember(note) {
 	if (note == null || note.remember !== true || note.userEdited === true) return false;
-	if (note.source !== EXACT && note.source !== TYPE && note.source !== BLIZZARD) return false;
+	if (realmKey(note.realm) == null) return false;
+	if (note.source !== EXACT && note.source !== TYPE && note.source !== BLIZZARD && note.source !== "share") return false;
 	if (typeof note.unit !== "number" || note.unit <= 0) return false;
 	if (typeof note.itemID !== "number") return false;
 	if (typeof note.variant !== "string" || note.variant === "") return false;
@@ -31,15 +39,25 @@ function remember(db, note) {
 		db.items[note.itemID] = item;
 	}
 	if (item.quotes == null) item.quotes = {};
-	item.quotes[note.variant] = { unit: note.unit, time: note.time };
+	const realm = realmKey(note.realm);
+	let bucket = item.quotes[realm];
+	if (bucket == null || typeof bucket.unit === "number") {
+		bucket = {};
+		item.quotes[realm] = bucket;
+	}
+	bucket[note.variant] = { unit: note.unit, time: note.time };
 	return true;
 }
 
-function lookup(db, itemID, variantKey) {
+function lookup(db, itemID, variantKey, realmName) {
 	if (db == null || db.items == null) return null;
+	const realm = realmKey(realmName);
+	if (realm == null) return null;
 	const item = db.items[itemID];
 	if (item == null || item.quotes == null) return null;
-	const quote = item.quotes[variantKey];
+	const bucket = item.quotes[realm];
+	if (bucket == null || typeof bucket.unit === "number") return null;
+	const quote = bucket[variantKey];
 	if (quote == null) return null;
 	if (typeof quote.unit !== "number" || quote.unit <= 0 || typeof quote.time !== "number") return null;
 	return quote;
@@ -78,6 +96,7 @@ function listed(overrides) {
 		itemID: 123,
 		variant: "10:7:0",
 		time: 50,
+		realm: "Forever",
 		...overrides,
 	};
 }
@@ -89,11 +108,11 @@ test("a quote is one field on the item, and a new quote replaces only that field
 	remember(db, listed({ variant: "10:8:0", unit: 300, time: 60 }));
 	remember(db, listed({ unit: 400, time: 70 }));
 	assert.equal(db.items[123].seen, 4);
-	assert.deepEqual(db.items[123].quotes["10:7:0"], { unit: 400, time: 70 });
-	assert.deepEqual(db.items[123].quotes["10:8:0"], { unit: 300, time: 60 });
-	assert.equal(Object.keys(db.items[123].quotes["10:7:0"]).length, 2);
+	assert.deepEqual(db.items[123].quotes.Forever["10:7:0"], { unit: 400, time: 70 });
+	assert.deepEqual(db.items[123].quotes.Forever["10:8:0"], { unit: 300, time: 60 });
+	assert.equal(Object.keys(db.items[123].quotes.Forever["10:7:0"]).length, 2);
 	remember(db, listed({ itemID: 9, variant: "0:0:0", source: BLIZZARD }));
-	assert.equal(db.items[9].quotes["0:0:0"].unit, 215);
+	assert.equal(db.items[9].quotes.Forever["0:0:0"].unit, 215);
 	assert.equal(db.items[123].seen, 4);
 });
 
@@ -105,11 +124,16 @@ test("a scanned price is stored and the suggested price is not", () => {
 	assert.equal(remember(db, listed({ unit: 0 })), false);
 	assert.equal(db.items, undefined);
 	assert.equal(remember(db, listed({ source: TYPE, unit: 180, time: 40 })), true);
-	assert.deepEqual(lookup(db, 123, "10:7:0"), { unit: 180, time: 40 });
+	assert.deepEqual(lookup(db, 123, "10:7:0", "Forever"), { unit: 180, time: 40 });
 	assert.equal(remember(db, listed({ source: BLIZZARD })), true);
-	assert.deepEqual(lookup(db, 123, "10:7:0"), { unit: 215, time: 50 });
-	assert.equal(lookup(db, 123, "0:0:0"), null);
-	assert.equal(lookup({ items: { 1: { quotes: { "0:0:0": { unit: "x", time: 1 } } } } }, 1, "0:0:0"), null);
+	assert.deepEqual(lookup(db, 123, "10:7:0", "Forever"), { unit: 215, time: 50 });
+	assert.equal(lookup(db, 123, "0:0:0", "Forever"), null);
+	assert.equal(lookup(db, 123, "10:7:0", "Other"), null);
+	assert.equal(remember(db, listed({ realm: "Other", unit: 90, time: 8 })), true);
+	assert.deepEqual(lookup(db, 123, "10:7:0", "Forever"), { unit: 215, time: 50 });
+	assert.deepEqual(lookup(db, 123, "10:7:0", "Other"), { unit: 90, time: 8 });
+	assert.equal(remember(db, listed({ realm: "" })), false);
+	assert.equal(lookup({ items: { 1: { quotes: { "0:0:0": { unit: "x", time: 1 } } } } }, 1, "0:0:0", "Forever"), null);
 });
 
 test("the tooltip shows the unit price after the cut", () => {
@@ -261,7 +285,8 @@ test("the quote is saved from the finished listing and shown without a click hoo
 	const base = fs.readFileSync(path.join(root, "Locales", "Base.lua"), "utf8");
 	assert.match(toc, /LastPrice\.lua/);
 	assert.match(lua, /db\.items\[note\.itemID\]/);
-	assert.match(lua, /item\.quotes\[note\.variant\] = \{ unit = note\.unit, time = note\.time \}/);
+	assert.match(lua, /bucket\[note\.variant\] = \{ unit = note\.unit, time = note\.time \}/);
+	assert.match(lua, /GetNormalizedRealmName/);
 	assert.match(lua, /item\.trash\[variant\] = unit/);
 	assert.match(lua, /return profit < minimum or profit <= 0/);
 	assert.match(fs.readFileSync(path.join(root, "Core.lua"), "utf8"), /if deltaColor == COLOR_RED then/);

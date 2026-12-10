@@ -36,4 +36,5 @@ ns.L = {
 	MARK_TRASH = "Manually marked as trash",
 	MARK_NOT_TRASH = "Manually marked as NO trash",
 	TRASH_CLICK_HINT = "%s - clear trash / set trash",
+	OUTDATED_ADDON = "tabu-auc-ext is out of date. A newer version is available on CurseForge.",
 }

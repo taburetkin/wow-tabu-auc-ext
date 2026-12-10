@@ -47,3 +47,5 @@ ns.L.TRASH_CLICK_RIGHT = "Clique direito"
 ns.L.MARK_TRASH = "Marcado à mão como lixo"
 ns.L.MARK_NOT_TRASH = "Marcado à mão como NÃO lixo"
 ns.L.TRASH_CLICK_HINT = "%s — tirar o lixo / marcar como lixo"
+-- Draft. Not reviewed by a speaker.
+ns.L.OUTDATED_ADDON = "tabu-auc-ext está desatualizado. Há uma versão mais recente na CurseForge."

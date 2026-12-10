@@ -1,5 +1,10 @@
 # tabu-auc-ext
 
+## 1.5.0
+
+- A price learned at the auction house is shared with other players who use this addon on the same realm, and a price they learn is remembered here.
+- A price from another realm is not kept. If another player has a newer version, the chat says this copy is out of date.
+
 ## 1.4.0
 
 - A bag item is trash when the gold you keep after a 5% cut is not above the vendor price. An equal price counts. A setting asks for extra profit above the vendor, from 0 to 100 copper, and starts at 1. Exactly the amount you set is still worth listing.

@@ -47,3 +47,5 @@ ns.L.TRASH_CLICK_RIGHT = "Clic droit"
 ns.L.MARK_TRASH = "Marqué à la main comme rebut"
 ns.L.MARK_NOT_TRASH = "Marqué à la main comme PAS un rebut"
 ns.L.TRASH_CLICK_HINT = "%s — retirer le rebut / marquer comme rebut"
+-- Draft. Not reviewed by a speaker.
+ns.L.OUTDATED_ADDON = "tabu-auc-ext est obsolète. Une version plus récente est disponible sur CurseForge."

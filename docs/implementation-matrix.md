@@ -1,6 +1,6 @@
 # tabu-auc-ext implementation matrix
 
-- Updated: 2026-11-30
+- Updated: 2026-12-10
 - Requirements: `docs/requirements.md`
 
 | Slice | REQ | Files | Status | Validation |
@@ -19,6 +19,7 @@
 | Треш и память цены только с 5% | REQ-014, REQ-015, REQ-016 | `LastPrice.lua`, `SellPrice.lua`, `BagSell.lua`, `Core.lua`, `info.txt` | implemented | `node --test test/LastPrice.test.js test/BagSell.test.js test/Core.test.js`. В клиенте не смотрелось. |
 | Иконка треша на аукционе без затемнения | REQ-015 | `BagSell.lua`, `info.txt` | implemented | Своя текстура `bags-junkcoin`. Иконка ячейки Blizzard на аукционе сразу прячется, поэтому монетка на ней не держалась. `node --test test/BagSell.test.js`. В клиенте не смотрелось. |
 | Продажа нашего треша и клик-переключатель | REQ-017 | `BagSell.lua`, `LastPrice.lua`, `Locales`, `info.txt` | implemented | Клик сумки не хукается. Пока закрыты и вендор, и аукцион, аддон сумки не трогает, покупка ячейки банка не блокируется. `node --test test/BagSell.test.js`. В клиенте не смотрелось. |
+| Обмен котировкой в канале аддона | REQ-018 | `PriceShare.lua`, `LastPrice.lua`, `Locales`, `tabu-auc-ext.toc` | implemented | Котировка хранится по миру. Чужой мир из сообщения не пишется. `node --test test/PriceShare.test.js test/LastPrice.test.js test/Locales/Base.test.js`. Два клиента в канале не проверялись. `info.txt` для 1.5.0 добавляет короткий пункт Shared prices. Summary без изменений. |
 
 ## Checkpoint
 

@@ -1,21 +1,24 @@
 Summary:
 Simplifies and speeds up selling items at the auction house and at a vendor.
 
-Description:
-- What you keep
-  The auction house takes a cut, and the lot total does not show it. The addon shows how much you keep and compares that with a vendor: green when the auction pays more, red when it does not.
-
-- Dimmed items
-  While the auction house is open, bag items that cannot be listed are dimmed. Gray items can be dimmed separately. Trash stays bright. Dimming is optional.
-
-- Trash icon
-  If after the cut you would keep no more than a vendor pays, the item gets a trash icon. Set or clear it yourself with Alt + right-click. The same click again clears your mark. A vendor shows the same icon.
-
-- Sell trash-marked items to a vendor
-  A setting sells that trash together with gray items in one click.
-
-- Armor and weapon prices
-  The auction house ignores the affix: Pants of the Whale and Pants of Shadow Wrath count as one item, and it uses one minimum price. The addon uses the minimum for that exact piece of armor or weapon. Purple when that affix is already listed, blue when it is not. If none are listed, the digits are red. A different item level keeps its own price.
-
-- Tooltip
-  The tooltip can show the last auction price after the cut and how long ago that scan was. It can also show one item's vendor price.
+## Features
+-   **What you keep**  
+    The auction house takes a cut, and the lot total does not show it. The addon shows how much you keep and compares that with a vendor: green when the auction pays more, red when it does not.  
+<br>
+-   **Dimmed items**  
+    While the auction house is open, bag items that cannot be listed are dimmed. Gray items can be dimmed separately. Trash stays bright. Dimming is optional.  
+<br>
+-   **Trash icon**  
+    If after the cut you would keep no more than a vendor pays, the item gets a trash icon. Set or clear it yourself with Alt + right-click. The same click again clears your mark. A vendor shows the same icon.  
+<br>
+-   **Sell trash-marked items to a vendor**  
+    A setting sells that trash together with gray items in one click.  
+<br>
+-   **Armor and weapon prices**  
+    The auction house ignores the affix: Pants of the Whale and Pants of Shadow Wrath count as one item, and it uses one minimum price. The addon uses the minimum for that exact piece of armor or weapon. Purple when that affix is already listed, blue when it is not. If none are listed, the digits are red. A different item level keeps its own price.  
+<br>
+-   **Tooltip**  
+    The tooltip can show the last auction price after the cut and how long ago that scan was. It can also show one item's vendor price.  
+<br>
+-   **Shared prices**  
+    Players with this addon share the last auction price on the same realm. 

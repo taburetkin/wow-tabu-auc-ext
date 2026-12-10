@@ -21,6 +21,7 @@ Locales\ptBR.lua
 Price.lua
 SellPrice.lua
 LastPrice.lua
+PriceShare.lua
 UnitPrice.lua
 Core.lua
 BagSell.lua
