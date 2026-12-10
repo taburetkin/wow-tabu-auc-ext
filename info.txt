@@ -21,4 +21,4 @@ Simplifies and speeds up selling items at the auction house and at a vendor.
     The tooltip can show the last auction price after the cut and how long ago that scan was. An option shows that price for the whole stack. It can also show one item's vendor price.  
 <br>
 -   **Shared prices**  
-    Players with this addon share the last auction price for the same region, ruleset, and faction.  
+    Sharing a scanned price with other players is paused. This game blocks addon messages in a custom chat channel, so this version does not send them. Sharing returns in a later version after the game allows those messages again.  

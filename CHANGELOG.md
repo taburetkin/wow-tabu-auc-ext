@@ -1,5 +1,11 @@
 # tabu-auc-ext
 
+## 1.5.2
+
+- Sharing a scanned price with other players is turned off. A price from your own scan is still saved and still shows in the tooltip.
+- The game does not allow addon messages in a custom chat channel. A price sent that way never arrived, and the client said the operation is not permitted.
+- This version keeps sharing off. It comes back in a later version after the game allows addon messages in a custom chat channel again. There is no date yet.
+
 ## 1.5.1
 
 - The last auction price is kept for your region and ruleset, and separately for Alliance and Horde. A price from the other faction is not kept.

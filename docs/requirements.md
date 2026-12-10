@@ -73,5 +73,5 @@
 ## Testing preference
 
 - Route and source: в этом заходе в игре не проверяем. Для `tabu-ai-agent` пользователь 2026-11-15 отказался от Witchcraft и UIForever и просил не предлагать их снова, пока сам не попросит проверку.
-- Remaining real-client checks: REQ-003 и REQ-004 у фракционного и нейтрального аукциониста. REQ-018: два клиента в канале `tabuaucext`. Статус: not run.
+- Remaining real-client checks: REQ-003 и REQ-004 у фракционного и нейтрального аукциониста. REQ-018: в 1.5.2 отправка выключена. Два клиента в канале `tabuaucext` не проверяются, пока клиент не разрешит сообщения аддона. Статус: not run.
 - Controller checks: not applicable.

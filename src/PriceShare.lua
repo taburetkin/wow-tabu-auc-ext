@@ -4,7 +4,7 @@ ns.PriceShare = {}
 
 -- CurseForge substitutes the TOC version only in a published zip.
 -- The working copy keeps @project-version@ and announces this number instead.
-ns.PriceShare.LAST_PUBLISHED = "1.5.1"
+ns.PriceShare.LAST_PUBLISHED = "1.5.2"
 ns.PriceShare.PREFIX = "TabuAucExt"
 ns.PriceShare.CHANNEL = "tabuaucext"
 
@@ -300,6 +300,12 @@ local function Sent(result)
 	return result == 0
 end
 
+-- Forever 1.60.1 does not allow addon messages in a custom chat channel.
+-- Sending stays off until the client allows it again.
+local function SendingPermitted()
+	return false
+end
+
 local function Schedule()
 	if waiting or C_Timer == nil or C_Timer.After == nil then
 		return
@@ -333,6 +339,9 @@ function ns.PriceShare.Flush()
 	end
 	local key, entry = next(queue)
 	if key == nil or type(entry) ~= "table" then
+		return
+	end
+	if not SendingPermitted() then
 		return
 	end
 	local text = entry.text
