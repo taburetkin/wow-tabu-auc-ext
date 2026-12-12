@@ -39,5 +39,12 @@ ns.L = {
 	MARK_NOT_TRASH = "Manually marked as NO trash",
 	TRASH_CLICK_HINT = "%s - clear trash / set trash",
 	OUTDATED_ADDON = "tabu-auc-ext is out of date. A newer version is available on CurseForge.",
-	SHARE_HEARD = "%s from %s: %s for %s",
+	SHARE_HEARD = "%s[%s]: %s - %s",
+	SHARE_SENT = "%s - %s",
+	SHARE_SEND_RESULT = "Channel send result: %s",
+	SHARE_SEND_QUIET = "No send: item %s was shared recently",
+	SHARE_SEND_WAITING = "No send yet: the addon channel is not ready (%s)",
+	SHARE_CHANNEL_JOINED = "Joined addon channel %s",
+	SHARE_CHANNEL_FAILED = "Could not join the addon channel %s",
+	FORGET_PRICE_HINT = "Ctrl + Alt clears the remembered auction price",
 }

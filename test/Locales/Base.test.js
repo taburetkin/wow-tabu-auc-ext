@@ -42,7 +42,9 @@ test("every catalog string has a translation in every supported locale", () => {
 			assert.equal(translated.has(key), true, name + " missing " + key);
 			const value = translated.get(key);
 			assert.notEqual(value, "", name + " empty " + key);
-			assert.notEqual(value, sentence, name + " still English " + key);
+			if (/[A-Za-z]/.test(sentence.replace(/%s/g, ""))) {
+				assert.notEqual(value, sentence, name + " still English " + key);
+			}
 		}
 		for (const key of translated.keys()) {
 			assert.equal(english.has(key), true, name + " unknown " + key);

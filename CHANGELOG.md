@@ -1,5 +1,12 @@
 # tabu-auc-ext
 
+## 1.5.3
+
+- Sharing a scanned price is on again. The addon sends the clean unit price, the number in the sell box, and saves that same number.
+- A price from another player on this auction house replaces the saved price. The tooltip still shows what you keep after a 5% cut, or 15% while Shift is held.
+- The same item is not sent again for 5 minutes.
+- A trash coin shows on a bag item that is not worth listing, even when the auction house and the vendor are closed.
+
 ## 1.5.2
 
 - Sharing a scanned price with other players is turned off. A price from your own scan is still saved and still shows in the tooltip.

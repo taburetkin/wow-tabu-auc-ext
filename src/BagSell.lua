@@ -89,12 +89,11 @@ local function IsPoor(info)
 	return info.quality == PoorQuality()
 end
 
-local function CanSell(bagID, slot)
-	if C_AuctionHouse == nil or C_AuctionHouse.IsSellItemValid == nil or ItemLocation == nil then
+function ns.BagSell.Sellable(location)
+	if location == nil or C_AuctionHouse == nil or C_AuctionHouse.IsSellItemValid == nil then
 		return nil
 	end
-	local location = ItemLocation:CreateFromBagAndSlot(bagID, slot)
-	if location == nil or location.IsValid == nil or not location:IsValid() then
+	if location.IsValid == nil or location:IsValid() ~= true then
 		return nil
 	end
 	local sellable = C_AuctionHouse.IsSellItemValid(location, false)
@@ -102,6 +101,14 @@ local function CanSell(bagID, slot)
 		return nil
 	end
 	return sellable == true
+end
+
+local function CanSell(bagID, slot)
+	if ItemLocation == nil then
+		return nil
+	end
+	local location = ItemLocation:CreateFromBagAndSlot(bagID, slot)
+	return ns.BagSell.Sellable(location)
 end
 
 local function UnitVendorPrice(item)
@@ -165,7 +172,7 @@ function ns.BagSell.ShouldCoin(query)
 	if query.blizzardCoin == true then
 		return false
 	end
-	if query.hasItem ~= true or (query.sellJunkShown ~= true and query.auctionOpen ~= true) then
+	if query.hasItem ~= true then
 		return false
 	end
 	if query.trash == nil then
@@ -205,7 +212,7 @@ end
 
 -- nil unless this bag slot can take the trash click right now.
 function ns.BagSell.HintForBag(bagID)
-	if not ns.BagSell.BagsActive() or type(ns.L.TRASH_CLICK_HINT) ~= "string" then
+	if type(ns.L.TRASH_CLICK_HINT) ~= "string" then
 		return nil
 	end
 	if not ns.BagSell.IsCarriedBag(bagID, LastCarriedBag()) then
@@ -333,9 +340,18 @@ end
 -- by the bag refresh that runs inside an item use and blocks that use.
 -- Our own child draws the dim. The bag's search overlay is left alone, and
 -- the button click script is not wrapped, so a protected click is not blocked.
+-- Setting OnMouseUp turns clicks on. EnableMouse(false) only stops motion,
+-- so the child keeps the click and the item never receives it.
 local slotFrames = setmetatable({}, { __mode = "k" })
 local slotFrameList = {}
 local catcherArmed = false
+
+local function SetCatcherClicks(frame, armed)
+	frame:EnableMouse(armed == true)
+	if frame.SetMouseClickEnabled ~= nil then
+		frame:SetMouseClickEnabled(armed == true)
+	end
+end
 
 local OnBagClick
 
@@ -350,7 +366,6 @@ local function SlotFrame(button)
 	end
 	frame = CreateFrame("Frame", nil, button)
 	frame:SetAllPoints()
-	frame:EnableMouse(false)
 	local dim = frame:CreateTexture(nil, "OVERLAY")
 	dim:SetAllPoints()
 	dim:SetColorTexture(0, 0, 0, 0.8)
@@ -369,7 +384,7 @@ local function SlotFrame(button)
 	end)
 	slotFrames[button] = frame
 	slotFrameList[#slotFrameList + 1] = frame
-	frame:EnableMouse(catcherArmed)
+	SetCatcherClicks(frame, catcherArmed)
 	local level = button.GetFrameLevel ~= nil and button:GetFrameLevel() or nil
 	if type(level) == "number" then
 		frame:SetFrameLevel(level + 5)
@@ -391,7 +406,7 @@ local function ClearBagMarks()
 	catcherArmed = false
 	for i = 1, #slotFrameList do
 		local frame = slotFrameList[i]
-		frame:EnableMouse(false)
+		SetCatcherClicks(frame, false)
 		frame.dim:Hide()
 		frame.coin:Hide()
 	end
@@ -410,7 +425,7 @@ local function ApplyCoin(button, show)
 end
 
 local function PaintButton(button)
-	if not ns.BagSell.BagsActive() or button == nil or button.GetBagID == nil then
+	if button == nil or button.GetBagID == nil then
 		return
 	end
 	local lastBag = LastCarriedBag()
@@ -451,7 +466,7 @@ local function PaintButton(button)
 			poorQuality = IsPoor(info)
 		end
 	end
-	if hasItem and (auctionOpen or sellJunk) then
+	if hasItem then
 		local judged = SlotTrash(bagID, slot, info)
 		if judged ~= nil then
 			trash = judged == true
@@ -494,7 +509,7 @@ local function PaintFrame(frame)
 end
 
 function ns.BagSell.RefreshOpenBags()
-	if not ns.BagSell.BagsActive() or ContainerFrameUtil_EnumerateContainerFrames == nil then
+	if ContainerFrameUtil_EnumerateContainerFrames == nil then
 		return
 	end
 	for _, frame in ContainerFrameUtil_EnumerateContainerFrames() do
@@ -725,10 +740,13 @@ local function BeginSell()
 end
 
 OnBagClick = function(button, mouseButton)
-	if not ns.BagSell.BagsActive() or button == nil or button.GetBagID == nil or ns.LastPrice == nil or ns.LastPrice.ToggleTrash == nil then
+	if button == nil or button.GetBagID == nil or ns.LastPrice == nil or ns.LastPrice.ToggleTrash == nil then
 		return
 	end
 	local bagID = button:GetBagID()
+	if not Readable(bagID) or not ns.BagSell.IsCarriedBag(bagID, LastCarriedBag()) then
+		return
+	end
 	local slot = button:GetID()
 	local click = {
 		button = mouseButton,
@@ -801,19 +819,24 @@ local function SyncCatchers()
 	end
 	catcherArmed = armed
 	for i = 1, #slotFrameList do
-		slotFrameList[i]:EnableMouse(armed)
+		SetCatcherClicks(slotFrameList[i], armed)
 	end
 end
 
 local function WatchBags()
 	listener:RegisterEvent("BAG_UPDATE")
 	listener:SetScript("OnUpdate", function()
-		if not ns.BagSell.BagsActive() then
+		local shown = ShownBags()
+		if shown == "" then
+			if shownBags ~= "" then
+				ClearBagMarks()
+				shownBags = ""
+			end
+			sellJunkWasShown = SellJunkShown()
 			return
 		end
 		SyncCatchers()
 		local junk = SellJunkShown()
-		local shown = ShownBags()
 		if junk ~= sellJunkWasShown or shown ~= shownBags then
 			sellJunkWasShown = junk
 			shownBags = shown
@@ -826,41 +849,34 @@ local function WatchBags()
 	RefreshJunkButton()
 end
 
-local function RestBags()
-	StopSell()
-	listener:UnregisterEvent("BAG_UPDATE")
-	listener:SetScript("OnUpdate", nil)
-	shownBags = ""
-	sellJunkWasShown = false
-	ClearBagMarks()
-end
-
 local function OnEvent(_, event)
+	if event == "PLAYER_LOGIN" then
+		WatchBags()
+		return
+	end
 	if event == "AUCTION_HOUSE_CLOSED" or event == "MERCHANT_CLOSED" then
 		if event == "MERCHANT_CLOSED" then
 			StopSell()
 		end
-		if not ns.BagSell.BagsActive() then
-			RestBags()
-			return
-		end
+		RefreshOpenBags()
+		RefreshJunkButton()
+		return
+	end
+	if event == "MERCHANT_SHOW" then
+		HookJunkButton()
 	end
 	if event == "AUCTION_HOUSE_SHOW" or event == "MERCHANT_SHOW" or event == "AUCTION_HOUSE_AUCTION_CREATED" then
-		if event == "MERCHANT_SHOW" then
-			HookJunkButton()
-		end
 		WatchBags()
 	end
 	if event == "BAG_UPDATE" or event == "ITEM_LOCK_CHANGED" then
-		if ns.BagSell.BagsActive() then
-			RefreshOpenBags()
-			RefreshJunkButton()
-		end
+		RefreshOpenBags()
+		RefreshJunkButton()
 		AdvanceSell()
 	end
 end
 
 listener = CreateFrame("Frame")
+listener:RegisterEvent("PLAYER_LOGIN")
 listener:RegisterEvent("AUCTION_HOUSE_SHOW")
 listener:RegisterEvent("AUCTION_HOUSE_CLOSED")
 listener:RegisterEvent("AUCTION_HOUSE_AUCTION_CREATED")

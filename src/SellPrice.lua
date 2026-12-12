@@ -292,20 +292,24 @@ end
 local function RefreshPrice(sellFrame)
 	local fresh = FreshItemKey(sellFrame)
 	if fresh == nil then
+		ns.PriceShare.Print(ns.PriceShare.DEBUG, "D1 empty")
 		TrackSlotItem(sellFrame, nil)
 		return
 	end
 	local slotItem = SlotItemKey(fresh)
 	TrackSlotItem(sellFrame, slotItem)
 	if sellFrame.TabuAucUserEdited == true then
+		ns.PriceShare.Print(ns.PriceShare.DEBUG, "D1 edited")
 		return
 	end
 	local classID = ItemClassID(fresh.itemID)
 	local query = BuildQuery(sellFrame, fresh, classID)
 	local choice = ns.Price.Choose(query)
 	if choice == nil then
+		ns.PriceShare.Print(ns.PriceShare.DEBUG, "D1 no-choice")
 		return
 	end
+	ns.PriceShare.Print(ns.PriceShare.DEBUG, "D1 " .. ns.PriceShare.Shown(fresh.itemID) .. " " .. ns.PriceShare.Shown(choice.source) .. " " .. ns.PriceShare.Shown(choice.amount))
 	local applied = sellFrame.TabuAucApplied
 	local samePrice = applied ~= nil and sellFrame.TabuAucShownItem == slotItem and applied.amount == choice.amount and applied.source == choice.source
 	if samePrice then

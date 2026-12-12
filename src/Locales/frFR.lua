@@ -53,4 +53,17 @@ ns.L.TRASH_CLICK_HINT = "%s — retirer le rebut / marquer comme rebut"
 -- Draft. Not reviewed by a speaker.
 ns.L.OUTDATED_ADDON = "tabu-auc-ext est obsolète. Une version plus récente est disponible sur CurseForge."
 -- Draft. Not reviewed by a speaker.
-ns.L.SHARE_HEARD = "%s de %s : %s pour %s"
+ns.L.SHARE_HEARD = "%s[%s]: %s - %s"
+ns.L.SHARE_SENT = "%s - %s"
+-- Draft. Not reviewed by a speaker.
+ns.L.SHARE_SEND_RESULT = "Résultat de l'envoi sur le canal : %s"
+-- Draft. Not reviewed by a speaker.
+ns.L.SHARE_SEND_QUIET = "Pas d'envoi : l'objet %s a déjà été partagé"
+-- Draft. Not reviewed by a speaker.
+ns.L.SHARE_SEND_WAITING = "Pas encore d'envoi : le canal de l'addon n'est pas prêt (%s)"
+-- Draft. Not reviewed by a speaker.
+ns.L.SHARE_CHANNEL_JOINED = "Connexion au canal de l'addon %s"
+-- Draft. Not reviewed by a speaker.
+ns.L.SHARE_CHANNEL_FAILED = "Échec de la connexion au canal de l'addon %s"
+-- Draft. Not reviewed by a speaker.
+ns.L.FORGET_PRICE_HINT = "Ctrl + Alt efface le prix d'enchère mémorisé"

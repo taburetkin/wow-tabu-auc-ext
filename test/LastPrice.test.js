@@ -67,6 +67,20 @@ function lookup(db, itemID, variantKey, realmName) {
 	return quote;
 }
 
+function forget(db, itemID, variantKey, realmName) {
+	if (db == null || db.items == null) return false;
+	if (typeof itemID !== "number" || typeof variantKey !== "string") return false;
+	const realm = realmKey(realmName);
+	if (realm == null) return false;
+	const item = db.items[itemID];
+	if (item == null || item.quotes == null) return false;
+	const bucket = item.quotes[realm];
+	if (bucket == null || typeof bucket.unit === "number") return false;
+	if (bucket[variantKey] == null) return false;
+	delete bucket[variantKey];
+	return true;
+}
+
 function netCopper(unit, percent) {
 	if (typeof unit !== "number" || unit <= 0) return null;
 	if (typeof percent !== "number" || percent < 0) return null;
@@ -130,6 +144,23 @@ test("a quote is one field on the item, and a new quote replaces only that field
 	remember(db, listed({ itemID: 9, variant: "0:0:0", source: BLIZZARD }));
 	assert.equal(db.items[9].quotes.Forever["0:0:0"].unit, 215);
 	assert.equal(db.items[123].seen, 4);
+});
+
+test("forgetting a quote removes that variant on this realm and leaves the rest", () => {
+	const db = {};
+	remember(db, listed());
+	remember(db, listed({ variant: "10:8:0", unit: 300, time: 60 }));
+	remember(db, listed({ realm: "Other", unit: 90, time: 8 }));
+	db.items[123].mark = { "10:7:0": true };
+	db.items[123].trash = { "10:7:0": 215 };
+	assert.equal(forget(db, 123, "10:7:0", "Forever"), true);
+	assert.equal(lookup(db, 123, "10:7:0", "Forever"), null);
+	assert.deepEqual(lookup(db, 123, "10:8:0", "Forever"), { unit: 300, time: 60 });
+	assert.deepEqual(lookup(db, 123, "10:7:0", "Other"), { unit: 90, time: 8 });
+	assert.equal(db.items[123].mark["10:7:0"], true);
+	assert.equal(db.items[123].trash["10:7:0"], 215);
+	assert.equal(forget(db, 123, "10:7:0", "Forever"), false);
+	assert.equal(forget({ items: { 1: { quotes: { "0:0:0": { unit: 5, time: 1 } } } } }, 1, "0:0:0", "Forever"), false);
 });
 
 test("a scanned price is stored and the suggested price is not", () => {
@@ -364,6 +395,15 @@ test("the quote is saved from the finished listing and shown without a click hoo
 	const hintAt = lua.indexOf("AddClickHint(tooltip, BagID(location))");
 	assert.ok(priceAt > 0 && markAt > priceAt && hintAt > markAt);
 	assert.match(lua, /GameTooltip_AddInstructionLine\(tooltip, text\)/);
+	assert.match(lua, /ns\.BagSell\.Sellable\(location\) ~= false/);
+	assert.match(lua, /if hints and remembered then/);
+	assert.match(lua, /GameTooltip_AddInstructionLine\(tooltip, ns\.L\.FORGET_PRICE_HINT\)/);
+	assert.match(lua, /ns\.PriceShare\.Development\(\) ~= true/);
+	assert.match(lua, /IsControlKeyDown\(\)/);
+	assert.match(lua, /IsAltKeyDown\(\)/);
+	assert.match(lua, /ns\.LastPrice\.Forget\(TabuAucExtDB, itemID, variant, realm\)/);
+	assert.match(lua, /ns\.PriceShare\.ForgetSent\(TabuAucExtDB, realm, itemID, variant\)/);
+	assert.match(base, /FORGET_PRICE_HINT = "Ctrl \+ Alt clears the remembered auction price"/);
 	assert.match(base, /TRASH_CLICK_HINT = "%s - clear trash \/ set trash"/);
 	assert.match(lua, /child:SetParentInitializer\(parent, function\(\)/);
 	assert.match(lua, /rememberLastPrice = true/);

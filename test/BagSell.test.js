@@ -30,7 +30,7 @@ function shouldCoin(query) {
 	if (query.carriedBag !== true) return null;
 	if (query.blizzardCoin == null) return null;
 	if (query.blizzardCoin === true) return false;
-	if (query.hasItem !== true || (query.sellJunkShown !== true && query.auctionOpen !== true)) return false;
+	if (query.hasItem !== true) return false;
 	if (query.trash == null) return null;
 	return query.trash === true;
 }
@@ -77,12 +77,12 @@ test("a sellable item marked trash stays bright at the auction house", () => {
 	assert.equal(shouldMatch({ ...item, auctionOpen: true, canSell: false, trash: false }), false);
 });
 
-test("our trash gets the vendor junk coin only while the sell-junk button is shown", () => {
-	const item = { carriedBag: true, hasItem: true, sellJunkShown: true, blizzardCoin: false, trash: true };
+test("our trash coin shows in an open bag, and not on top of the vendor gray coin", () => {
+	const item = { carriedBag: true, hasItem: true, sellJunkShown: false, auctionOpen: false, blizzardCoin: false, trash: true };
 	assert.equal(shouldCoin(item), true);
 	assert.equal(shouldCoin({ ...item, trash: false }), false);
-	assert.equal(shouldCoin({ ...item, sellJunkShown: false }), false);
-	assert.equal(shouldCoin({ ...item, sellJunkShown: false, auctionOpen: true }), true);
+	assert.equal(shouldCoin({ ...item, sellJunkShown: true }), true);
+	assert.equal(shouldCoin({ ...item, auctionOpen: true }), true);
 	assert.equal(shouldCoin({ ...item, hasItem: false }), false);
 	assert.equal(shouldCoin({ ...item, blizzardCoin: true }), false);
 	assert.equal(shouldCoin({ ...item, blizzardCoin: null }), null);
@@ -196,8 +196,13 @@ test("bag dim uses the search overlay and does not hook clicks", () => {
 	assert.match(lua, /function ns\.BagSell\.CatcherArmed\(binding, keys\)/);
 	assert.equal(lua.includes("IsMouseButtonDown"), false);
 	assert.match(lua, /SetColorTexture\(0, 0, 0, 0\.8\)/);
-	assert.match(lua, /frame:EnableMouse\(false\)/);
+	const mouseScriptAt = lua.indexOf('frame:SetScript("OnMouseUp"');
+	const clicksOffAt = lua.indexOf("SetCatcherClicks(frame, catcherArmed)");
+	assert.ok(mouseScriptAt > 0 && clicksOffAt > mouseScriptAt);
+	assert.match(lua, /frame:SetMouseClickEnabled\(armed == true\)/);
+	assert.match(lua, /function ns\.BagSell\.Sellable\(location\)/);
 	assert.match(lua, /C_AuctionHouse\.IsSellItemValid\(location, false\)/);
+	assert.match(lua, /return ns\.BagSell\.Sellable\(location\)/);
 	assert.match(lua, /Enum\.ItemQuality\.Poor/);
 	assert.match(lua, /info\.quality/);
 	assert.match(lua, /poorQuality = poorQuality/);

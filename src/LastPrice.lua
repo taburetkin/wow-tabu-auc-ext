@@ -269,6 +269,35 @@ function ns.LastPrice.Lookup(db, itemID, variant, realm)
 	return quote
 end
 
+function ns.LastPrice.Forget(db, itemID, variant, realm)
+	if type(db) ~= "table" or type(db.items) ~= "table" then
+		return false
+	end
+	if type(itemID) ~= "number" or type(variant) ~= "string" then
+		return false
+	end
+	local key = ns.LastPrice.RealmKey(realm)
+	if key == nil then
+		key = ns.LastPrice.CurrentRealm()
+	end
+	if key == nil then
+		return false
+	end
+	local item = db.items[itemID]
+	if type(item) ~= "table" or type(item.quotes) ~= "table" then
+		return false
+	end
+	local bucket = item.quotes[key]
+	if type(bucket) ~= "table" or type(bucket.unit) == "number" then
+		return false
+	end
+	if type(bucket[variant]) ~= "table" then
+		return false
+	end
+	bucket[variant] = nil
+	return true
+end
+
 function ns.LastPrice.CutPercent(shiftDown)
 	if shiftDown == true then
 		return 15
@@ -582,14 +611,22 @@ function ns.LastPrice.MarkQuoted(db, fresh, choice, vendor, percent)
 end
 
 -- Blizzard refreshes on its own next update. Rebuilding here would run on our stack.
-local function RefreshShownTooltip()
+function ns.LastPrice.RefreshShownTooltip()
 	if GameTooltip == nil or GameTooltip.IsShown == nil or not GameTooltip:IsShown() then
 		return
 	end
-	if GameTooltip.RefreshDataNextUpdate == nil then
-		return
+	local owner = GameTooltip.GetOwner ~= nil and GameTooltip:GetOwner() or nil
+	if owner ~= nil and owner.GetBagID ~= nil and owner.GetID ~= nil and GameTooltip.SetBagItem ~= nil then
+		local bag = owner:GetBagID()
+		local slot = owner:GetID()
+		if type(bag) == "number" and type(slot) == "number" then
+			GameTooltip:SetBagItem(bag, slot)
+			return
+		end
 	end
-	GameTooltip:RefreshDataNextUpdate()
+	if GameTooltip.RefreshDataNextUpdate ~= nil then
+		GameTooltip:RefreshDataNextUpdate()
+	end
 end
 
 function ns.LastPrice.Note(fresh, choice)
@@ -597,20 +634,25 @@ function ns.LastPrice.Note(fresh, choice)
 		ns.CaptureAuctionFaction()
 	end
 	if not FactionListing() then
+		ns.PriceShare.Print(ns.PriceShare.DEBUG, "D2 faction")
 		return
 	end
 	if type(fresh) ~= "table" or type(choice) ~= "table" then
+		ns.PriceShare.Print(ns.PriceShare.DEBUG, "D2 shape")
 		return
 	end
 	if type(TabuAucExtDB) ~= "table" or TabuAucExtDB.rememberLastPrice ~= true then
+		ns.PriceShare.Print(ns.PriceShare.DEBUG, "D2 remember")
 		return
 	end
 	if not Readable(choice.amount) or not Readable(choice.source) then
+		ns.PriceShare.Print(ns.PriceShare.DEBUG, "D2 unreadable")
 		return
 	end
 	local key = PlainKey(fresh)
 	local itemID, variant = ns.LastPrice.Identity(key)
 	if itemID == nil then
+		ns.PriceShare.Print(ns.PriceShare.DEBUG, "D2 identity")
 		return
 	end
 	local wrote = ns.LastPrice.Remember(TabuAucExtDB, {
@@ -623,11 +665,14 @@ function ns.LastPrice.Note(fresh, choice)
 		time = time(),
 	})
 	if wrote then
-		RefreshShownTooltip()
+		ns.PriceShare.Print(ns.PriceShare.DEBUG, "D2 wrote " .. tostring(itemID))
+		ns.LastPrice.RefreshShownTooltip()
 		if ns.PriceShare ~= nil and ns.PriceShare.Offer ~= nil then
 			ns.PriceShare.Offer(itemID, variant, choice.amount)
 		end
+		return
 	end
+	ns.PriceShare.Print(ns.PriceShare.DEBUG, "D2 same " .. tostring(itemID))
 end
 
 local function LocationIsValid(location)
@@ -690,6 +735,20 @@ local function DisplayedLink(tooltip, tooltipData)
 	return nil
 end
 
+-- The auction item key includes this level when the link has no suffix. The tooltip has to use the same level to find the saved quote.
+local function ItemLevel(link, suffix)
+	if C_Item ~= nil and C_Item.GetDetailedItemLevelInfo ~= nil then
+		local detailed = C_Item.GetDetailedItemLevelInfo(link)
+		if Readable(detailed) and type(detailed) == "number" then
+			return detailed
+		end
+	end
+	if suffix ~= 0 then
+		return nil
+	end
+	return 0
+end
+
 local function KeyFromLink(link)
 	if type(link) ~= "string" then
 		return nil
@@ -700,16 +759,9 @@ local function KeyFromLink(link)
 	if itemID == nil then
 		return nil
 	end
-	local level = 0
-	if suffix ~= 0 then
-		if C_Item.GetDetailedItemLevelInfo == nil then
-			return nil
-		end
-		local detailed = C_Item.GetDetailedItemLevelInfo(link)
-		if not Readable(detailed) or type(detailed) ~= "number" then
-			return nil
-		end
-		level = detailed
+	local level = ItemLevel(link, suffix)
+	if level == nil then
+		return nil
 	end
 	return {
 		itemID = itemID,
@@ -757,6 +809,18 @@ local function AddClickHint(tooltip, bagID)
 	GameTooltip_AddInstructionLine(tooltip, text)
 end
 
+local hoveredKey = nil
+
+local function AddForgetHint(tooltip)
+	if ns.PriceShare == nil or ns.PriceShare.Development == nil or ns.PriceShare.Development() ~= true then
+		return
+	end
+	if ns.L == nil or type(ns.L.FORGET_PRICE_HINT) ~= "string" or GameTooltip_AddInstructionLine == nil then
+		return
+	end
+	GameTooltip_AddInstructionLine(tooltip, ns.L.FORGET_PRICE_HINT)
+end
+
 function ns.LastPrice.OnTooltip(tooltip, tooltipData)
 	if tooltip == nil or tooltipData == nil then
 		return
@@ -766,36 +830,44 @@ function ns.LastPrice.OnTooltip(tooltip, tooltipData)
 	if key == nil then
 		key = KeyFromLink(DisplayedLink(tooltip, tooltipData))
 	end
+	if tooltip == GameTooltip then
+		hoveredKey = key
+	end
 	local itemID, variant = ns.LastPrice.Identity(key)
+	local hints = ns.BagSell == nil or ns.BagSell.Sellable == nil or ns.BagSell.Sellable(location) ~= false
 	if itemID ~= nil then
-		if ns.LastPrice.ShowEnabled() then
-			local quote = ns.LastPrice.Lookup(TabuAucExtDB, itemID, variant)
-			if ns.LastPrice.ShouldShow({ remember = true, show = true, quote = quote }) then
-				local shiftDown = false
-				if IsShiftKeyDown ~= nil then
-					local down = IsShiftKeyDown()
-					if Readable(down) and down == true then
-						shiftDown = true
-					end
+		local quote = ns.LastPrice.Lookup(TabuAucExtDB, itemID, variant)
+		local remembered = ns.LastPrice.ShouldShow({ remember = true, show = true, quote = quote })
+		if ns.LastPrice.ShowEnabled() and remembered then
+			local shiftDown = false
+			if IsShiftKeyDown ~= nil then
+				local down = IsShiftKeyDown()
+				if Readable(down) and down == true then
+					shiftDown = true
 				end
-				local full = TabuAucExtDB.showFullAuctionPrice == true
-				local count = 1
-				if full and ns.UnitPrice ~= nil and ns.UnitPrice.StackCount ~= nil then
-					local stack = ns.UnitPrice.StackCount(tooltip, tooltipData)
-					if type(stack) == "number" and stack >= 1 then
-						count = stack
-					end
+			end
+			local full = TabuAucExtDB.showFullAuctionPrice == true
+			local count = 1
+			if full and ns.UnitPrice ~= nil and ns.UnitPrice.StackCount ~= nil then
+				local stack = ns.UnitPrice.StackCount(tooltip, tooltipData)
+				if type(stack) == "number" and stack >= 1 then
+					count = stack
 				end
-				local net = ns.LastPrice.ShownCopper(quote.unit, count, ns.LastPrice.CutPercent(shiftDown), full)
-				local age = ns.LastPrice.AgeText(quote.time, time())
-				if net ~= nil and age ~= nil then
-					AddAucPriceLine(tooltip, net, age)
-				end
+			end
+			local net = ns.LastPrice.ShownCopper(quote.unit, count, ns.LastPrice.CutPercent(shiftDown), full)
+			local age = ns.LastPrice.AgeText(quote.time, time())
+			if net ~= nil and age ~= nil then
+				AddAucPriceLine(tooltip, net, age)
 			end
 		end
 		AddMarkLine(tooltip, PlayerMark(TabuAucExtDB, itemID, variant))
+		if hints and remembered then
+			AddForgetHint(tooltip)
+		end
 	end
-	AddClickHint(tooltip, BagID(location))
+	if hints then
+		AddClickHint(tooltip, BagID(location))
+	end
 end
 
 local tooltipHooked = false
@@ -813,23 +885,59 @@ function ns.LastPrice.HookTooltip()
 end
 
 local shiftDown = false
+local chordDown = false
+
+local function ModifiersDown()
+	if IsControlKeyDown == nil or IsAltKeyDown == nil then
+		return false
+	end
+	local ctrl = IsControlKeyDown()
+	local alt = IsAltKeyDown()
+	if not Readable(ctrl) or not Readable(alt) then
+		return false
+	end
+	return ctrl == true and alt == true
+end
+
+local function ForgetHovered()
+	if ns.PriceShare == nil or ns.PriceShare.Development == nil or ns.PriceShare.Development() ~= true then
+		return
+	end
+	local itemID, variant = ns.LastPrice.Identity(hoveredKey)
+	if itemID == nil then
+		return
+	end
+	local realm = ns.LastPrice.CurrentRealm()
+	local forgot = ns.LastPrice.Forget(TabuAucExtDB, itemID, variant, realm)
+	local cleared = ns.PriceShare.ForgetSent ~= nil and ns.PriceShare.ForgetSent(TabuAucExtDB, realm, itemID, variant) == true
+	if forgot or cleared then
+		ns.LastPrice.RefreshShownTooltip()
+	end
+end
+
 local watcher = CreateFrame("Frame")
 watcher:SetScript("OnUpdate", function()
-	if IsShiftKeyDown == nil then
-		return
+	if IsShiftKeyDown ~= nil then
+		local down = IsShiftKeyDown()
+		if Readable(down) then
+			if down ~= true then
+				down = false
+			end
+			if down ~= shiftDown then
+				shiftDown = down
+				ns.LastPrice.RefreshShownTooltip()
+			end
+		end
 	end
-	local down = IsShiftKeyDown()
-	if not Readable(down) then
-		return
+	local shown = GameTooltip ~= nil and GameTooltip.IsShown ~= nil and GameTooltip:IsShown()
+	if not shown then
+		hoveredKey = nil
 	end
-	if down ~= true then
-		down = false
+	local chord = ModifiersDown()
+	if chord and not chordDown and shown then
+		ForgetHovered()
 	end
-	if down == shiftDown then
-		return
-	end
-	shiftDown = down
-	RefreshShownTooltip()
+	chordDown = chord
 end)
 
 function ns.LastPrice.AddOptions(category)
@@ -893,7 +1001,7 @@ function ns.LastPrice.AddOptions(category)
 		return remember:GetValue() and show:GetValue()
 	end)
 	full:SetValueChangedCallback(function()
-		RefreshShownTooltip()
+		ns.LastPrice.RefreshShownTooltip()
 	end)
 	if Settings.CreateSlider == nil or Settings.CreateSliderOptions == nil or Settings.VarType == nil or Settings.VarType.Number == nil then
 		return

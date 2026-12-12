@@ -3,9 +3,9 @@ const fs = require("node:fs");
 const path = require("node:path");
 const test = require("node:test");
 
-const LAST_PUBLISHED = "1.5.2";
+const LAST_PUBLISHED = "1.5.3";
 const SHARE = "share";
-const QUIET = 600;
+const QUIET = 300;
 const HEARD_LIMIT = 20;
 
 function parts(text) {
@@ -38,7 +38,7 @@ function heardLine(formatText, version, player, item, price) {
 	if (typeof formatText !== "string" || typeof version !== "string" || version === "") return null;
 	if (typeof player !== "string" || player === "" || typeof item !== "string" || item === "") return null;
 	if (typeof price !== "string" || price === "") return null;
-	const values = [version, player, item, price];
+	const values = [player, version, item, price];
 	let index = 0;
 	const line = formatText.replace(/%s/g, () => {
 		const value = values[index];
@@ -51,11 +51,11 @@ function heardLine(formatText, version, player, item, price) {
 
 function parse(text) {
 	if (typeof text !== "string") return null;
-	const head = /^(\d+) (\d+\.\d+\.\d+)(.*)$/.exec(text);
+	const head = /^(\d+)\|(\d+\.\d+\.\d+)(.*)$/.exec(text);
 	if (head == null || head[1] !== "1") return null;
 	const version = head[2];
 	if (compare(version, version) !== 0) return null;
-	const price = /^ (\d+) (-?\d+:-?\d+:-?\d+) (\d+) ([A-Za-z0-9]+)$/.exec(head[3]);
+	const price = /^\|(\d+)\|(-?\d+:-?\d+:-?\d+)\|(\d+)\|([A-Za-z0-9]+)$/.exec(head[3]);
 	if (price != null) {
 		const itemID = Number(price[1]);
 		const unit = Number(price[3]);
@@ -80,7 +80,7 @@ function message(version, itemID, variant, unit, realm) {
 	if (typeof unit !== "number" || unit <= 0 || unit !== Math.floor(unit)) return null;
 	const key = realmKey(realm);
 	if (key == null) return null;
-	return "1 " + version + " " + itemID + " " + variant + " " + unit + " " + key;
+	return "1|" + version + "|" + itemID + "|" + variant + "|" + unit + "|" + key;
 }
 
 function shouldAnnounce(remote, localVersion, announced) {
@@ -140,6 +140,22 @@ function markSent(db, realm, itemID, variant, now) {
 	return true;
 }
 
+function forgetSent(db, realm, itemID, variant, queue) {
+	const key = realmKey(realm);
+	if (typeof itemID !== "number" || typeof variant !== "string" || key == null) return false;
+	const name = slot(itemID, variant);
+	let cleared = false;
+	if (db != null && db.broadcast != null && db.broadcast[key] != null && db.broadcast[key][name] != null) {
+		delete db.broadcast[key][name];
+		cleared = true;
+	}
+	if (queue != null && queue[name] != null) {
+		delete queue[name];
+		cleared = true;
+	}
+	return cleared;
+}
+
 function sentAt(db, realm, itemID, variant) {
 	const key = realmKey(realm);
 	if (db == null || db.broadcast == null || key == null || db.broadcast[key] == null) return null;
@@ -162,7 +178,8 @@ function accept(db, text, sender, player, now, localVersion, localRealm, queue) 
 	if (parsed.itemID == null || db == null || db.rememberLastPrice !== true) {
 		return { announced, wrote: false };
 	}
-	if (realmKey(parsed.realm) == null || realmKey(parsed.realm) !== realmKey(localRealm)) {
+	const house = realmKey(localRealm);
+	if (house == null || realmKey(parsed.realm) !== house) {
 		return { announced, wrote: false };
 	}
 	const wrote = remember(db, {
@@ -172,9 +189,9 @@ function accept(db, text, sender, player, now, localVersion, localRealm, queue) 
 		itemID: parsed.itemID,
 		variant: parsed.variant,
 		time: now,
-		realm: parsed.realm,
+		realm: house,
 	});
-	markSent(db, parsed.realm, parsed.itemID, parsed.variant, now);
+	markSent(db, house, parsed.itemID, parsed.variant, now);
 	if (queue != null) delete queue[slot(parsed.itemID, parsed.variant)];
 	return { announced, wrote };
 }
@@ -201,13 +218,13 @@ test("versions compare as major, minor, then patch", () => {
 });
 
 test("only the working copy prints an incoming price", () => {
-	const formatText = "%s from %s: %s for %s";
+	const formatText = "%s[%s]: %s - %s";
 	assert.equal(isDevelopment("@project-version@"), true);
 	assert.equal(isDevelopment("1.5.0-dirty"), true);
 	assert.equal(isDevelopment("dev"), true);
 	assert.equal(isDevelopment("1.5.0"), false);
 	assert.equal(isDevelopment(null), false);
-	assert.equal(heardLine(formatText, "1.5.0", "Bob", "Linen Cloth", "1g"), "1.5.0 from Bob: Linen Cloth for 1g");
+	assert.equal(heardLine(formatText, "1.5.0", "Bob", "Linen Cloth", "1g"), "Bob[1.5.0]: Linen Cloth - 1g");
 	assert.equal(heardLine(formatText, "1.5.0", "Bob", "", "1g"), null);
 	assert.equal(isDevelopment("1.5.0") ? heardLine(formatText, "1.5.0", "Bob", "Linen Cloth", "1g") : null, null);
 });
@@ -215,18 +232,18 @@ test("only the working copy prints an incoming price", () => {
 test("the working copy reports the last published version", () => {
 	assert.equal(releaseVersion("1.4.0"), "1.4.0");
 	assert.equal(releaseVersion("1.5.0"), "1.5.0");
-	assert.equal(releaseVersion("@project-version@"), "1.5.2");
-	assert.equal(releaseVersion(null), "1.5.2");
+	assert.equal(releaseVersion("@project-version@"), "1.5.3");
+	assert.equal(releaseVersion(null), "1.5.3");
 });
 
 test("a price line round-trips and a broken tail still carries the version", () => {
 	const text = message("1.4.0", 12345, "60:-133:0", 50000, "Forever");
-	assert.equal(text, "1 1.4.0 12345 60:-133:0 50000 Forever");
+	assert.equal(text, "1|1.4.0|12345|60:-133:0|50000|Forever");
 	assert.deepEqual(parse(text), { version: "1.4.0", itemID: 12345, variant: "60:-133:0", unit: 50000, realm: "Forever" });
-	assert.deepEqual(parse("1 1.5.0 nope"), { version: "1.5.0" });
-	assert.deepEqual(parse("1 1.5.0 10 1:2:3 0"), { version: "1.5.0" });
-	assert.deepEqual(parse("1 1.5.0 10 1:2:3 4"), { version: "1.5.0" });
-	assert.equal(parse("2 1.5.0 10 1:2:3 4 Forever"), null);
+	assert.deepEqual(parse("1|1.5.0|nope"), { version: "1.5.0" });
+	assert.deepEqual(parse("1|1.5.0|10|1:2:3|0"), { version: "1.5.0" });
+	assert.deepEqual(parse("1|1.5.0|10|1:2:3|4"), { version: "1.5.0" });
+	assert.equal(parse("2|1.5.0|10|1:2:3|4|Forever"), null);
 	assert.equal(parse("hello"), null);
 	assert.equal(message("@project-version@", 1, "0:0:0", 1, "Forever"), null);
 	assert.equal(message("1.4.0", 1, "0:0:0", 1, ""), null);
@@ -246,57 +263,132 @@ test("the outdated notice is printed once per newer version", () => {
 test("a received price overwrites the quote and does not enter the outgoing queue", () => {
 	const db = { rememberLastPrice: true, items: { 12345: { quotes: { Forever: { "60:0:0": { unit: 10, time: 1 } } }, trash: { "60:0:0": 10 } } } };
 	const queue = {};
-	const result = accept(db, "1 1.5.0 12345 60:0:0 80 Forever", "Other-Realm", "Me", 90, "1.4.0", "Forever");
+	const result = accept(db, "1|1.5.0|12345|60:0:0|80|Forever", "Other-Realm", "Me", 90, "1.4.0", "Forever");
 	assert.equal(result.wrote, true);
 	assert.equal(result.announced, true);
 	assert.deepEqual(db.items[12345].quotes.Forever["60:0:0"], { unit: 80, time: 90 });
 	assert.equal(db.items[12345].trash["60:0:0"], 10);
 	assert.deepEqual(queue, {});
-	const foreign = accept(db, "1 1.6.0 12345 60:0:0 1 Area52", "Other-Realm", "Me", 92, "1.4.0", "Forever");
+	const foreign = accept(db, "1|1.6.0|12345|60:0:0|1|Area52", "Other-Realm", "Me", 92, "1.4.0", "Forever");
 	assert.equal(foreign.wrote, false);
 	assert.equal(foreign.announced, true);
 	assert.deepEqual(db.items[12345].quotes.Forever["60:0:0"], { unit: 80, time: 90 });
 	assert.equal(db.items[12345].quotes.Area52, undefined);
-	assert.equal(accept(db, "1 1.5.0 12345 60:0:0 80 Forever", "Me-Realm", "Me", 91, "1.4.0", "Forever").wrote, false);
+	assert.equal(accept(db, "1|1.5.0|12345|60:0:0|80|Forever", "Me-Realm", "Me", 91, "1.4.0", "Forever").wrote, false);
 	const quiet = { rememberLastPrice: false };
-	assert.equal(accept(quiet, "1 1.4.0 9 0:0:0 3 Forever", "Other", "Me", 1, "1.4.0", "Forever").wrote, false);
+	assert.equal(accept(quiet, "1|1.4.0|9|0:0:0|3|Forever", "Other", "Me", 1, "1.4.0", "Forever").wrote, false);
 });
 
 test("a local price is queued once per variant and remembering off clears the queue", () => {
 	const db = { rememberLastPrice: true };
 	const queue = {};
 	assert.equal(offer(db, queue, 5, "1:0:0", 20, "@project-version@", "Forever", 1000), true);
-	assert.equal(queue["5\n1:0:0"], "1 1.5.2 5 1:0:0 20 Forever");
+	assert.equal(queue["5\n1:0:0"], "1|1.5.3|5|1:0:0|20|Forever");
 	assert.equal(offer(db, queue, 5, "1:0:0", 30, "1.4.0", "Area 52", 1000), true);
-	assert.equal(queue["5\n1:0:0"], "1 1.4.0 5 1:0:0 30 Area52");
+	assert.equal(queue["5\n1:0:0"], "1|1.4.0|5|1:0:0|30|Area52");
 	assert.equal(offer(db, queue, 6, "0:0:0", 1, "1.4.0", "", 1000), false);
 	assert.equal(offer({ rememberLastPrice: false }, queue, 6, "0:0:0", 1, "1.4.0", "Forever", 1000), false);
 	disable(queue);
 	assert.deepEqual(queue, {});
 });
 
-test("the same item stays quiet for 10 minutes after a send or a received price", () => {
+test("the same item stays quiet for 5 minutes after a send or a received price", () => {
 	assert.equal(due(undefined, 1000), true);
-	assert.equal(due(1000, 1599), false);
-	assert.equal(due(1000, 1600), true);
+	assert.equal(due(1000, 1299), false);
+	assert.equal(due(1000, 1300), true);
 	const db = { rememberLastPrice: true };
 	const queue = {};
 	assert.equal(offer(db, queue, 5, "1:0:0", 20, "1.4.0", "Forever", 1000), true);
 	markSent(db, "Forever", 5, "1:0:0", 1000);
-	assert.equal(offer(db, queue, 5, "1:0:0", 21, "1.4.0", "Forever", 1500), false);
-	assert.equal(offer(db, queue, 5, "9:0:0", 21, "1.4.0", "Forever", 1500), true);
-	assert.equal(offer(db, queue, 5, "1:0:0", 21, "1.4.0", "Forever", 1600), true);
+	assert.equal(offer(db, queue, 5, "1:0:0", 21, "1.4.0", "Forever", 1299), false);
+	assert.equal(offer(db, queue, 5, "9:0:0", 21, "1.4.0", "Forever", 1299), true);
+	assert.equal(offer(db, queue, 5, "1:0:0", 21, "1.4.0", "Forever", 1300), true);
 	const pending = { "5\n1:0:0": "pending" };
-	accept(db, "1 1.4.0 5 1:0:0 40 Forever", "Other", "Me", 2000, "1.4.0", "Forever", pending);
+	accept(db, "1|1.4.0|5|1:0:0|40|Forever", "Other", "Me", 2000, "1.4.0", "Forever", pending);
 	assert.equal(pending["5\n1:0:0"], undefined);
 	assert.equal(db.broadcast.Forever["5\n1:0:0"], 2000);
 	assert.equal(offer(db, queue, 5, "1:0:0", 40, "1.4.0", "Forever", 2001), false);
+	const pendingSend = { "5\n1:0:0": "1|1.5.3|5|1:0:0|40|Forever" };
+	assert.equal(forgetSent(db, "Forever", 5, "1:0:0", pendingSend), true);
+	assert.equal(sentAt(db, "Forever", 5, "1:0:0"), null);
+	assert.equal(pendingSend["5\n1:0:0"], undefined);
+	assert.equal(db.broadcast.Forever["5\n9:0:0"], undefined);
+	assert.equal(forgetSent(db, "Forever", 5, "1:0:0", pendingSend), false);
 	const first = allowHear(10.2, 0, null);
 	assert.equal(first.allowed, true);
 	let heard = first;
 	for (let step = 0; step < 19; step += 1) heard = allowHear(10.8, heard.count, heard.second);
 	assert.equal(heard.allowed, true);
 	assert.equal(allowHear(10.9, heard.count, heard.second).allowed, false);
+});
+
+test("the joined channel number is the one the client assigned", () => {
+	function readJoin(first, second) {
+		if (typeof first === "number" && first > 0 && first === Math.floor(first)) return first;
+		if (typeof second === "number" && second > 0 && second === Math.floor(second)) return second;
+		return null;
+	}
+	function same(name) {
+		if (typeof name !== "string") return false;
+		if (name.toLowerCase() === "tabuaucext") return true;
+		const tail = ". tabuaucext";
+		return name.length > tail.length && name.slice(-tail.length).toLowerCase() === tail;
+	}
+	function readNotice(notice, name, index) {
+		if (!same(name)) return [null, false];
+		if (notice === "YOU_LEFT") return [null, true];
+		if (notice !== "YOU_JOINED" && notice !== "YOU_CHANGED") return [null, false];
+		if (typeof index !== "number" || index <= 0 || index !== Math.floor(index)) return [null, false];
+		return [index, false];
+	}
+	assert.equal(readJoin(5), 5);
+	assert.equal(readJoin(0, 4), 4);
+	assert.equal(readJoin("tabuaucext", 6), 6);
+	assert.equal(readJoin(null, null), null);
+	assert.deepEqual(readNotice("YOU_JOINED", "tabuaucext", 5), [5, false]);
+	assert.deepEqual(readNotice("YOU_CHANGED", "5. tabuaucext", 7), [7, false]);
+	assert.deepEqual(readNotice("YOU_LEFT", "tabuaucext", 5), [null, true]);
+	assert.deepEqual(readNotice("YOU_JOINED", "General", 1), [null, false]);
+});
+
+test("the addon channel stays behind the four zone slots", () => {
+	function taken(channels) {
+		if (!Array.isArray(channels)) return false;
+		const slots = {};
+		for (const row of channels) {
+			if (row != null && row.name !== "tabuaucext" && row.id >= 1 && row.id <= 4) slots[row.id] = true;
+		}
+		return slots[1] === true && slots[2] === true && slots[3] === true && slots[4] === true;
+	}
+	function swapTarget(ourID, channels) {
+		if (typeof ourID !== "number" || ourID < 1 || ourID > 4 || !Array.isArray(channels)) return null;
+		const nextID = ourID + 1;
+		for (const row of channels) {
+			if (row != null && row.id === nextID && row.name !== "tabuaucext") return nextID;
+		}
+		return null;
+	}
+	const shifted = [
+		{ id: 1, name: "tabuaucext" },
+		{ id: 2, name: "General" },
+		{ id: 3, name: "Trade" },
+		{ id: 4, name: "LocalDefense" },
+		{ id: 5, name: "LookingForGroup" },
+	];
+	assert.equal(taken(shifted), false);
+	assert.equal(swapTarget(1, shifted), 2);
+	assert.equal(swapTarget(4, shifted), 5);
+	assert.equal(swapTarget(5, shifted), null);
+	const settled = [
+		{ id: 1, name: "General" },
+		{ id: 2, name: "Trade" },
+		{ id: 3, name: "LocalDefense" },
+		{ id: 4, name: "LookingForGroup" },
+		{ id: 5, name: "tabuaucext" },
+	];
+	assert.equal(taken(settled), true);
+	assert.equal(swapTarget(1, [{ id: 1, name: "tabuaucext" }]), null);
+	assert.equal(taken(null), false);
 });
 
 test("the addon joins its channel and sends only a remembered local price", () => {
@@ -306,30 +398,67 @@ test("the addon joins its channel and sends only a remembered local price", () =
 	const toc = fs.readFileSync(path.join(root, "tabu-auc-ext.toc"), "utf8");
 	const base = fs.readFileSync(path.join(root, "Locales", "Base.lua"), "utf8");
 	assert.match(toc, /PriceShare\.lua/);
-	assert.match(lua, /LAST_PUBLISHED = "1\.5\.2"/);
+	assert.match(lua, /LAST_PUBLISHED = "1\.5\.3"/);
 	assert.match(lua, /CHANNEL = "tabuaucext"/);
 	assert.match(lua, /PREFIX = "TabuAucExt"/);
 	assert.match(lua, /C_ChatInfo\.RegisterAddonMessagePrefix\(PREFIX\)/);
-	assert.match(lua, /Sending stays off until the client allows it again/);
-	assert.match(lua, /if not SendingPermitted\(\) then/);
-	assert.match(lua, /C_ChatInfo\.SendAddonMessage\(PREFIX, text, "CHANNEL", tostring\(id\)\)/);
-	assert.match(lua, /JoinPermanentChannel\(CHANNEL\)/);
+	assert.match(lua, /It gates the esports broadcaster/);
+	assert.match(lua, /InChatMessagingLockdown/);
+	assert.match(lua, /IsAddOnRestrictionActive/);
+	assert.match(lua, /results\.InvalidChannel/);
+	assert.match(lua, /SHARE_SEND_RESULT/);
+	assert.match(lua, /function ns\.PriceShare\.Development\(\)/);
+	assert.ok(lua.indexOf("local function Metadata()") < lua.indexOf("function ns.PriceShare.Development()"));
+	assert.match(lua, /function ns\.PriceShare\.ForgetSent\(db, realm, itemID, variant\)/);
+	assert.match(base, /SHARE_SEND_RESULT = "Channel send result: %s"/);
+	assert.match(lua, /SHARE_CHANNEL_JOINED/);
+	assert.match(lua, /SHARE_CHANNEL_FAILED/);
+	assert.match(base, /SHARE_CHANNEL_JOINED = "Joined addon channel %s"/);
+	assert.match(base, /SHARE_CHANNEL_FAILED = "Could not join the addon channel %s"/);
+	const printFn = lua.indexOf("function ns.PriceShare.Print(level, line)");
+	const silent = lua.indexOf("verbosity = 0");
+	const info = lua.indexOf("verbosity = ns.PriceShare.INFO");
+	const debug = lua.indexOf("verbosity = ns.PriceShare.DEBUG");
+	const rawPrint = lua.indexOf("print(line)");
+	assert.ok(printFn > 0 && silent > printFn && info > printFn && debug > printFn && rawPrint > debug);
+	const sendFn = lua.indexOf("function ns.PriceShare.Send(text, channelID)");
+	const outAt = lua.indexOf('ns.PriceShare.Print(ns.PriceShare.DEBUG, "OUT " .. text)');
+	const apiAt = lua.indexOf('C_ChatInfo.SendAddonMessage(PREFIX, text, "CHANNEL", tostring(channelID))');
+	assert.ok(sendFn > 0 && outAt > sendFn && apiAt > outAt);
+	const receiveFn = lua.indexOf("function ns.PriceShare.OnAddonMessage(prefix, text, _, sender)");
+	const inAt = lua.indexOf('ns.PriceShare.Print(ns.PriceShare.DEBUG, "IN " .. text)');
+	assert.ok(receiveFn > 0 && inAt > receiveFn);
+	assert.match(lua, /PrintInfo\("\[in\] ", ns\.PriceShare\.HeardLine/);
+	assert.match(lua, /PrintInfo\("\[out\] ", ns\.PriceShare\.SentLine/);
+	assert.match(base, /SHARE_SENT = "%s - %s"/);
+	const sentAt = lua.indexOf("AnnounceSent(text)");
+	assert.ok(sentAt > sendFn && apiAt > sentAt);
+	assert.match(lua, /%-\?%d\+:%-\?%d\+:%-\?%d\+/);
+	assert.match(lua, /IsSelf\(sender\) and ns\.PriceShare\.Development\(\) ~= true/);
+	assert.equal(lua.includes("JoinPermanentChannel"), false);
+	assert.equal(lua.includes("GetChannelName"), false);
+	assert.match(lua, /function ns\.PriceShare\.ReadJoinResult\(first, second\)/);
+	assert.match(lua, /CHAT_MSG_CHANNEL_NOTICE/);
+	assert.match(lua, /JoinTemporaryChannel\(CHANNEL\)/);
+	assert.match(lua, /function ns\.PriceShare\.ReservedSlotsTaken\(channels\)/);
+	assert.match(lua, /function ns\.PriceShare\.SwapTarget\(ourID, channels\)/);
+	assert.match(lua, /SwapChatChannelsByChannelIndex\(id, target\)/);
+	assert.match(lua, /id <= RESERVED_CHANNELS/);
 	assert.match(lua, /LeaveChannelByName\(CHANNEL\)/);
 	assert.match(lua, /frame:RegisterEvent\("CHAT_MSG_ADDON"\)/);
 	assert.match(lua, /print\(ns\.L\.OUTDATED_ADDON\)/);
 	assert.match(lua, /return ns\.PriceShare\.Compare\(metadata, metadata\) ~= 0/);
 	assert.match(lua, /C_Item\.GetItemNameByID\(itemID\)/);
-	assert.match(lua, /GetCoinTextureString\(copper, 12\)/);
-	assert.match(lua, /C_Item\.RequestLoadItemDataByID\(itemID\)/);
+	assert.match(lua, /local currency = C_CurrencyInfo/);
+	assert.match(lua, /currency\.GetCoinTextureString\(copper\)/);
+	assert.match(lua, /C_Item\.RequestLoadItemDataByID\(row\.itemID\)/);
 	assert.match(lua, /frame:RegisterEvent\("ITEM_DATA_LOAD_RESULT"\)/);
-	assert.match(lua, /ns\.PriceShare\.IsDevelopment\(metadata\) ~= true/);
-	assert.match(lua, /ns\.PriceShare\.IsDevelopment\(Metadata\(\)\) ~= true/);
 	assert.match(lua, /print\(line\)/);
-	assert.match(base, /SHARE_HEARD = "%s from %s: %s for %s"/);
+	assert.match(base, /SHARE_HEARD = "%s\[%s\]: %s - %s"/);
 	assert.match(lua, /db\.announcedAddonVersion = remote/);
 	assert.match(lua, /source = "share"/);
-	assert.match(lua, /parsed\.realm/);
-	assert.match(lua, /QUIET = 600/);
+	assert.match(lua, /realm = house/);
+	assert.match(lua, /QUIET = 300/);
 	assert.match(lua, /HEARD_LIMIT = 20/);
 	assert.equal(lua.includes("while true"), false);
 	assert.match(last, /GetNormalizedRealmName/);

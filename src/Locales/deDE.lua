@@ -53,4 +53,17 @@ ns.L.TRASH_CLICK_HINT = "%s — Plunder aufheben / als Plunder markieren"
 -- Draft. Not reviewed by a speaker.
 ns.L.OUTDATED_ADDON = "tabu-auc-ext ist veraltet. Eine neuere Version gibt es auf CurseForge."
 -- Draft. Not reviewed by a speaker.
-ns.L.SHARE_HEARD = "%s von %s: %s für %s"
+ns.L.SHARE_HEARD = "%s[%s]: %s - %s"
+ns.L.SHARE_SENT = "%s - %s"
+-- Draft. Not reviewed by a speaker.
+ns.L.SHARE_SEND_RESULT = "Ergebnis der Kanalübertragung: %s"
+-- Draft. Not reviewed by a speaker.
+ns.L.SHARE_SEND_QUIET = "Kein Versand: Gegenstand %s wurde kürzlich geteilt"
+-- Draft. Not reviewed by a speaker.
+ns.L.SHARE_SEND_WAITING = "Noch kein Versand: der Addon-Kanal ist nicht bereit (%s)"
+-- Draft. Not reviewed by a speaker.
+ns.L.SHARE_CHANNEL_JOINED = "Mit dem Addon-Kanal %s verbunden"
+-- Draft. Not reviewed by a speaker.
+ns.L.SHARE_CHANNEL_FAILED = "Verbindung mit dem Addon-Kanal %s fehlgeschlagen"
+-- Draft. Not reviewed by a speaker.
+ns.L.FORGET_PRICE_HINT = "Strg + Alt löscht den gemerkten Auktionspreis"
