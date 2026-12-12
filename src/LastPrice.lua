@@ -298,6 +298,12 @@ function ns.LastPrice.Forget(db, itemID, variant, realm)
 	return true
 end
 
+local PRICE_CLEAN = "clean"
+local PRICE_CUT = "cut"
+local PRICE_CUT_COMMISSION = "cut-commission"
+local PRICE_CUT_CLEAN = "cut-clean"
+local PRICE_CLEAN_COMMISSION = "clean-commission"
+
 function ns.LastPrice.CutPercent(shiftDown)
 	if shiftDown == true then
 		return 15
@@ -305,33 +311,85 @@ function ns.LastPrice.CutPercent(shiftDown)
 	return 5
 end
 
-function ns.LastPrice.NetCopper(unit, percent)
-	if type(unit) ~= "number" or unit <= 0 then
+function ns.LastPrice.PriceStyle(style)
+	if style == PRICE_CLEAN or style == PRICE_CUT or style == PRICE_CUT_COMMISSION or style == PRICE_CUT_CLEAN or style == PRICE_CLEAN_COMMISSION then
+		return style
+	end
+	return PRICE_CUT
+end
+
+function ns.LastPrice.CommissionCopper(total, percent)
+	if type(total) ~= "number" or total <= 0 then
 		return nil
 	end
 	if type(percent) ~= "number" or percent < 0 then
 		return nil
 	end
-	return unit - math.floor(unit * percent / 100)
+	return math.floor(total * percent / 100)
 end
 
-function ns.LastPrice.ShownCopper(unit, count, percent, full)
-	if full ~= true then
-		return ns.LastPrice.NetCopper(unit, percent)
-	end
-	if type(count) ~= "number" or count < 1 then
-		count = 1
-	else
-		count = math.floor(count)
-	end
-	if ns.ReceiveCopper == nil then
+function ns.LastPrice.NetCopper(unit, percent)
+	local cut = ns.LastPrice.CommissionCopper(unit, percent)
+	if cut == nil then
 		return nil
 	end
-	local total = ns.ReceiveCopper(count, unit, percent)
-	if type(total) ~= "number" or total <= 0 then
+	return unit - cut
+end
+
+function ns.LastPrice.PriceParts(unit, count, percent)
+	if type(unit) ~= "number" or unit <= 0 then
 		return nil
 	end
-	return total
+	local quantity = 1
+	if type(count) == "number" and count >= 1 then
+		quantity = math.floor(count)
+	end
+	local clean = quantity * unit
+	local commission = ns.LastPrice.CommissionCopper(clean, percent)
+	if commission == nil then
+		return nil
+	end
+	local net = clean - commission
+	if net <= 0 then
+		return nil
+	end
+	return { clean = clean, net = net, commission = commission }
+end
+
+function ns.LastPrice.ShownParts(parts, style)
+	if type(parts) ~= "table" then
+		return nil, nil
+	end
+	if type(parts.clean) ~= "number" or type(parts.net) ~= "number" or type(parts.commission) ~= "number" then
+		return nil, nil
+	end
+	style = ns.LastPrice.PriceStyle(style)
+	if style == PRICE_CLEAN then
+		return parts.clean, nil
+	end
+	if style == PRICE_CUT_COMMISSION then
+		return parts.net, parts.commission
+	end
+	if style == PRICE_CUT_CLEAN then
+		return parts.net, parts.clean
+	end
+	if style == PRICE_CLEAN_COMMISSION then
+		return parts.clean, parts.commission
+	end
+	return parts.net, nil
+end
+
+function ns.LastPrice.AucLine(label, main, extra, age)
+	if type(label) ~= "string" or type(main) ~= "string" or type(age) ~= "string" then
+		return nil
+	end
+	if extra ~= nil then
+		if type(extra) ~= "string" then
+			return nil
+		end
+		return string.format("%s: %s (%s) (%s)", label, main, extra, age)
+	end
+	return string.format("%s: %s (%s)", label, main, age)
 end
 
 local SECONDS_PER_HOUR = 3600
@@ -771,12 +829,20 @@ local function KeyFromLink(link)
 	}
 end
 
-local function AddAucPriceLine(tooltip, net, day)
+local function AddAucPriceLine(tooltip, main, extra, day)
 	if GameTooltip_AddHighlightLine == nil or MoneyFormatterUtil == nil or GameTooltipMoneyFormat == nil then
 		return
 	end
-	local money = MoneyFormatterUtil.FormatMoney(net, GameTooltipMoneyFormat)
-	GameTooltip_AddHighlightLine(tooltip, string.format("%s: %s (%s)", ns.L.AUC_PRICE, money, day))
+	local money = MoneyFormatterUtil.FormatMoney(main, GameTooltipMoneyFormat)
+	local aside = nil
+	if extra ~= nil then
+		aside = MoneyFormatterUtil.FormatMoney(extra, GameTooltipMoneyFormat)
+	end
+	local line = ns.LastPrice.AucLine(ns.L.AUC_PRICE, money, aside, day)
+	if line == nil then
+		return
+	end
+	GameTooltip_AddHighlightLine(tooltip, line)
 end
 
 function ns.LastPrice.ShowEnabled()
@@ -847,17 +913,18 @@ function ns.LastPrice.OnTooltip(tooltip, tooltipData)
 				end
 			end
 			local full = TabuAucExtDB.showFullAuctionPrice == true
-			local count = 1
+			local quantity = 1
 			if full and ns.UnitPrice ~= nil and ns.UnitPrice.StackCount ~= nil then
 				local stack = ns.UnitPrice.StackCount(tooltip, tooltipData)
 				if type(stack) == "number" and stack >= 1 then
-					count = stack
+					quantity = stack
 				end
 			end
-			local net = ns.LastPrice.ShownCopper(quote.unit, count, ns.LastPrice.CutPercent(shiftDown), full)
+			local parts = ns.LastPrice.PriceParts(quote.unit, quantity, ns.LastPrice.CutPercent(shiftDown))
+			local main, extra = ns.LastPrice.ShownParts(parts, ns.LastPrice.PriceStyle(TabuAucExtDB.aucPriceStyle))
 			local age = ns.LastPrice.AgeText(quote.time, time())
-			if net ~= nil and age ~= nil then
-				AddAucPriceLine(tooltip, net, age)
+			if main ~= nil and age ~= nil then
+				AddAucPriceLine(tooltip, main, extra, age)
 			end
 		end
 		AddMarkLine(tooltip, PlayerMark(TabuAucExtDB, itemID, variant))
@@ -956,6 +1023,9 @@ function ns.LastPrice.AddOptions(category)
 	if type(TabuAucExtDB.showFullAuctionPrice) ~= "boolean" then
 		TabuAucExtDB.showFullAuctionPrice = false
 	end
+	if ns.LastPrice.PriceStyle(TabuAucExtDB.aucPriceStyle) ~= TabuAucExtDB.aucPriceStyle then
+		TabuAucExtDB.aucPriceStyle = PRICE_CUT
+	end
 	if type(TabuAucExtDB.minTrashProfit) ~= "number" then
 		TabuAucExtDB.minTrashProfit = MIN_TRASH_PROFIT
 	end
@@ -987,6 +1057,33 @@ function ns.LastPrice.AddOptions(category)
 	child:SetParentInitializer(parent, function()
 		return remember:GetValue()
 	end)
+	if Settings.CreateDropdown ~= nil and Settings.CreateControlTextContainer ~= nil and Settings.VarType ~= nil and Settings.VarType.String ~= nil then
+		local style = Settings.RegisterAddOnSetting(
+			category,
+			addonName .. "_aucPriceStyle",
+			"aucPriceStyle",
+			TabuAucExtDB,
+			Settings.VarType.String,
+			ns.L.AUC_PRICE_STYLE_OPTION,
+			PRICE_CUT
+		)
+		local function StyleOptions()
+			local container = Settings.CreateControlTextContainer()
+			container:Add(PRICE_CLEAN, ns.L.AUC_PRICE_STYLE_CLEAN)
+			container:Add(PRICE_CUT, ns.L.AUC_PRICE_STYLE_CUT)
+			container:Add(PRICE_CUT_COMMISSION, ns.L.AUC_PRICE_STYLE_CUT_COMMISSION)
+			container:Add(PRICE_CUT_CLEAN, ns.L.AUC_PRICE_STYLE_CUT_CLEAN)
+			container:Add(PRICE_CLEAN_COMMISSION, ns.L.AUC_PRICE_STYLE_CLEAN_COMMISSION)
+			return container:GetData()
+		end
+		local styleMenu = Settings.CreateDropdown(category, style, StyleOptions, ns.L.AUC_PRICE_STYLE_OPTION_TIP)
+		styleMenu:SetParentInitializer(child, function()
+			return remember:GetValue() and show:GetValue()
+		end)
+		style:SetValueChangedCallback(function()
+			ns.LastPrice.RefreshShownTooltip()
+		end)
+	end
 	local full = Settings.RegisterAddOnSetting(
 		category,
 		addonName .. "_showFullAuctionPrice",

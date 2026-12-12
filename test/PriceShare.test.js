@@ -3,7 +3,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const test = require("node:test");
 
-const LAST_PUBLISHED = "1.5.3";
+const LAST_PUBLISHED = "1.5.4";
 const SHARE = "share";
 const QUIET = 300;
 const HEARD_LIMIT = 20;
@@ -232,8 +232,8 @@ test("only the working copy prints an incoming price", () => {
 test("the working copy reports the last published version", () => {
 	assert.equal(releaseVersion("1.4.0"), "1.4.0");
 	assert.equal(releaseVersion("1.5.0"), "1.5.0");
-	assert.equal(releaseVersion("@project-version@"), "1.5.3");
-	assert.equal(releaseVersion(null), "1.5.3");
+	assert.equal(releaseVersion("@project-version@"), "1.5.4");
+	assert.equal(releaseVersion(null), "1.5.4");
 });
 
 test("a price line round-trips and a broken tail still carries the version", () => {
@@ -283,7 +283,7 @@ test("a local price is queued once per variant and remembering off clears the qu
 	const db = { rememberLastPrice: true };
 	const queue = {};
 	assert.equal(offer(db, queue, 5, "1:0:0", 20, "@project-version@", "Forever", 1000), true);
-	assert.equal(queue["5\n1:0:0"], "1|1.5.3|5|1:0:0|20|Forever");
+	assert.equal(queue["5\n1:0:0"], "1|1.5.4|5|1:0:0|20|Forever");
 	assert.equal(offer(db, queue, 5, "1:0:0", 30, "1.4.0", "Area 52", 1000), true);
 	assert.equal(queue["5\n1:0:0"], "1|1.4.0|5|1:0:0|30|Area52");
 	assert.equal(offer(db, queue, 6, "0:0:0", 1, "1.4.0", "", 1000), false);
@@ -308,7 +308,7 @@ test("the same item stays quiet for 5 minutes after a send or a received price",
 	assert.equal(pending["5\n1:0:0"], undefined);
 	assert.equal(db.broadcast.Forever["5\n1:0:0"], 2000);
 	assert.equal(offer(db, queue, 5, "1:0:0", 40, "1.4.0", "Forever", 2001), false);
-	const pendingSend = { "5\n1:0:0": "1|1.5.3|5|1:0:0|40|Forever" };
+	const pendingSend = { "5\n1:0:0": "1|1.5.4|5|1:0:0|40|Forever" };
 	assert.equal(forgetSent(db, "Forever", 5, "1:0:0", pendingSend), true);
 	assert.equal(sentAt(db, "Forever", 5, "1:0:0"), null);
 	assert.equal(pendingSend["5\n1:0:0"], undefined);
@@ -398,7 +398,7 @@ test("the addon joins its channel and sends only a remembered local price", () =
 	const toc = fs.readFileSync(path.join(root, "tabu-auc-ext.toc"), "utf8");
 	const base = fs.readFileSync(path.join(root, "Locales", "Base.lua"), "utf8");
 	assert.match(toc, /PriceShare\.lua/);
-	assert.match(lua, /LAST_PUBLISHED = "1\.5\.3"/);
+	assert.match(lua, /LAST_PUBLISHED = "1\.5\.4"/);
 	assert.match(lua, /CHANNEL = "tabuaucext"/);
 	assert.match(lua, /PREFIX = "TabuAucExt"/);
 	assert.match(lua, /C_ChatInfo\.RegisterAddonMessagePrefix\(PREFIX\)/);

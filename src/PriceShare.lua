@@ -4,7 +4,7 @@ ns.PriceShare = {}
 
 -- CurseForge substitutes the TOC version only in a published zip.
 -- The working copy keeps @project-version@ and announces this number instead.
-ns.PriceShare.LAST_PUBLISHED = "1.5.3"
+ns.PriceShare.LAST_PUBLISHED = "1.5.4"
 ns.PriceShare.PREFIX = "TabuAucExt"
 ns.PriceShare.CHANNEL = "tabuaucext"
 ns.PriceShare.INFO = 1

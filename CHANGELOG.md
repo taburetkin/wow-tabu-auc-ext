@@ -1,5 +1,9 @@
 # tabu-auc-ext
 
+## 1.5.4
+
+- The auction price in the tooltip can be the clean price, the price after the cut, either of those with the cut in parentheses, or the price after the cut with the clean price in parentheses. It starts as the price after the cut. The time stays in the last parentheses. Hold Shift for 15%.
+
 ## 1.5.3
 
 - Sharing a scanned price is on again. The addon sends the clean unit price, the number in the sell box, and saves that same number.

@@ -81,22 +81,63 @@ function forget(db, itemID, variantKey, realmName) {
 	return true;
 }
 
-function netCopper(unit, percent) {
-	if (typeof unit !== "number" || unit <= 0) return null;
+function commissionCopper(total, percent) {
+	if (typeof total !== "number" || total <= 0) return null;
 	if (typeof percent !== "number" || percent < 0) return null;
-	return unit - Math.floor((unit * percent) / 100);
+	return Math.floor((total * percent) / 100);
+}
+
+function netCopper(unit, percent) {
+	const cut = commissionCopper(unit, percent);
+	if (cut == null) return null;
+	return unit - cut;
+}
+
+function priceParts(unit, count, percent) {
+	if (typeof unit !== "number" || unit <= 0) return null;
+	let quantity = 1;
+	if (typeof count === "number" && count >= 1) quantity = Math.floor(count);
+	const clean = quantity * unit;
+	const commission = commissionCopper(clean, percent);
+	if (commission == null) return null;
+	const net = clean - commission;
+	if (net <= 0) return null;
+	return { clean, net, commission };
 }
 
 function shownCopper(unit, count, percent, full) {
-	if (full !== true) return netCopper(unit, percent);
-	let stack = count;
-	if (typeof stack !== "number" || stack < 1) stack = 1;
-	else stack = Math.floor(stack);
-	if (typeof unit !== "number" || unit <= 0 || typeof percent !== "number" || percent < 0) return null;
-	const total = stack * unit;
-	const receive = total - Math.floor((total * percent) / 100);
-	if (receive <= 0) return null;
-	return receive;
+	const parts = priceParts(unit, full === true ? count : 1, percent);
+	if (parts == null) return null;
+	return parts.net;
+}
+
+function priceStyle(style) {
+	if (style === "clean" || style === "cut" || style === "cut-commission" || style === "cut-clean" || style === "clean-commission") {
+		return style;
+	}
+	return "cut";
+}
+
+function shownParts(parts, style) {
+	if (parts == null) return [null, null];
+	if (typeof parts.clean !== "number" || typeof parts.net !== "number" || typeof parts.commission !== "number") {
+		return [null, null];
+	}
+	style = priceStyle(style);
+	if (style === "clean") return [parts.clean, null];
+	if (style === "cut-commission") return [parts.net, parts.commission];
+	if (style === "cut-clean") return [parts.net, parts.clean];
+	if (style === "clean-commission") return [parts.clean, parts.commission];
+	return [parts.net, null];
+}
+
+function aucLine(label, main, extra, age) {
+	if (typeof label !== "string" || typeof main !== "string" || typeof age !== "string") return null;
+	if (extra != null) {
+		if (typeof extra !== "string") return null;
+		return label + ": " + main + " (" + extra + ") (" + age + ")";
+	}
+	return label + ": " + main + " (" + age + ")";
 }
 
 function cutPercent(shiftDown) {
@@ -215,6 +256,22 @@ test("the tooltip shows the unit price after the cut", () => {
 	assert.equal(shouldShow({ remember: false, show: true, quote }), false);
 	assert.equal(shouldShow({ remember: true, show: false, quote }), false);
 	assert.equal(shouldShow({ remember: true, show: true, quote: null }), false);
+});
+
+test("the auction price line follows the chosen style", () => {
+	const parts = priceParts(1000, 1, 5);
+	assert.deepEqual(parts, { clean: 1000, net: 950, commission: 50 });
+	assert.deepEqual(shownParts(parts, "clean"), [1000, null]);
+	assert.deepEqual(shownParts(parts, "cut"), [950, null]);
+	assert.deepEqual(shownParts(parts, "cut-commission"), [950, 50]);
+	assert.deepEqual(shownParts(parts, "cut-clean"), [950, 1000]);
+	assert.deepEqual(shownParts(parts, "clean-commission"), [1000, 50]);
+	assert.deepEqual(shownParts(parts, "deposit"), [950, null]);
+	assert.deepEqual(priceParts(1000, 2, 5), { clean: 2000, net: 1900, commission: 100 });
+	assert.equal(priceStyle(null), "cut");
+	assert.equal(aucLine("Auc price", "9s 50c", null, "2h"), "Auc price: 9s 50c (2h)");
+	assert.equal(aucLine("Auc price", "9s 50c", "50c", "2h"), "Auc price: 9s 50c (50c) (2h)");
+	assert.equal(aucLine("Auc price", "10s", "50c", "2h"), "Auc price: 10s (50c) (2h)");
 });
 
 function trashVerdict(unit, vendor, percent, minimum) {
@@ -355,7 +412,10 @@ test("the quote is saved from the finished listing and shown without a click hoo
 	assert.match(lua, /UnitFactionGroup\("player"\)/);
 	assert.match(lua, /world \.\. faction/);
 	assert.match(lua, /showFullAuctionPrice/);
-	assert.match(lua, /ns\.LastPrice\.ShownCopper\(quote\.unit, count, ns\.LastPrice\.CutPercent\(shiftDown\), full\)/);
+	assert.match(lua, /aucPriceStyle/);
+	assert.match(lua, /Settings\.CreateDropdown\(category, style, StyleOptions, ns\.L\.AUC_PRICE_STYLE_OPTION_TIP\)/);
+	assert.match(lua, /ns\.LastPrice\.PriceParts\(quote\.unit, quantity, ns\.LastPrice\.CutPercent\(shiftDown\)\)/);
+	assert.match(lua, /ns\.LastPrice\.ShownParts\(parts, ns\.LastPrice\.PriceStyle\(TabuAucExtDB\.aucPriceStyle\)\)/);
 	assert.match(lua, /ns\.UnitPrice\.StackCount\(tooltip, tooltipData\)/);
 	assert.match(lua, /item\.trash\[variant\] = unit/);
 	assert.match(lua, /return profit < minimum or profit <= 0/);
@@ -373,7 +433,8 @@ test("the quote is saved from the finished listing and shown without a click hoo
 	assert.equal(lua.split("FactionListing()").length, 4);
 	assert.match(sell, /ns\.BagSell\.RefreshOpenBags\(\)/);
 	assert.match(lua, /note\.source ~= ns\.Price\.EXACT and note\.source ~= ns\.Price\.TYPE and note\.source ~= ns\.Price\.BLIZZARD/);
-	assert.match(lua, /unit - math\.floor\(unit \* percent \/ 100\)/);
+	assert.match(lua, /return math\.floor\(total \* percent \/ 100\)/);
+	assert.match(lua, /return unit - cut/);
 	assert.match(lua, /elapsed < SECONDS_PER_DAY/);
 	assert.match(lua, /FormatAgeCount\(ns\.L\.AUC_PRICE_HOURS, math\.floor\(elapsed \/ SECONDS_PER_HOUR\)\)/);
 	assert.match(lua, /FormatAgeCount\(ns\.L\.AUC_PRICE_DAYS, math\.floor\(elapsed \/ SECONDS_PER_DAY\)\)/);
@@ -384,13 +445,14 @@ test("the quote is saved from the finished listing and shown without a click hoo
 	assert.match(lua, /C_AuctionHouse\.GetItemKeyFromItem\(location\)/);
 	assert.match(lua, /GameTooltip:RefreshDataNextUpdate\(\)/);
 	assert.match(lua, /TooltipDataProcessor\.AddTooltipPostCall\(Enum\.TooltipDataType\.Item, ns\.LastPrice\.OnTooltip\)/);
-	assert.match(lua, /GameTooltip_AddHighlightLine\(tooltip, string\.format\("%s: %s \(%s\)", ns\.L\.AUC_PRICE, money, day\)\)/);
+	assert.match(lua, /return string\.format\("%s: %s \(%s\)", label, main, age\)/);
+	assert.match(lua, /return string\.format\("%s: %s \(%s\) \(%s\)", label, main, extra, age\)/);
 	assert.match(base, /AUC_PRICE_HOURS = "%dh"/);
 	assert.match(base, /AUC_PRICE_DAYS = "%dd"/);
 	assert.match(lua, /GameTooltip_AddErrorLine\(tooltip, text\)/);
 	assert.match(base, /MARK_TRASH = "Manually marked as trash"/);
 	assert.match(base, /MARK_NOT_TRASH = "Manually marked as NO trash"/);
-	const priceAt = lua.indexOf("AddAucPriceLine(tooltip, net, age)");
+	const priceAt = lua.indexOf("AddAucPriceLine(tooltip, main, extra, age)");
 	const markAt = lua.indexOf("AddMarkLine(tooltip, PlayerMark(TabuAucExtDB, itemID, variant))");
 	const hintAt = lua.indexOf("AddClickHint(tooltip, BagID(location))");
 	assert.ok(priceAt > 0 && markAt > priceAt && hintAt > markAt);
